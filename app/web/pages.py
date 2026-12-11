@@ -49,6 +49,12 @@ templates.env.filters["date_fr"] = date_fr
 templates.env.globals.update(STATUTS=STATUTS, SOLUTIONS=SOLUTIONS, en_retard=en_retard)
 
 
+def techniciens(db: Session) -> list[str]:
+    """Ingénieurs support (et managers, admins) déjà connectés au CRM, pour le choix du technicien."""
+    noms = {u.nom for u in db.scalars(select(m.Utilisateur)) if set(u.roles) & Roles.ASSIGNABLE}
+    return sorted(noms, key=str.lower)
+
+
 def page(request: Request, name: str, user: WebUser | None, **ctx) -> HTMLResponse:
     p = user.principal if user else None
     return templates.TemplateResponse(
@@ -180,14 +186,17 @@ def tickets_liste(request: Request, statut: str = "ouverts", priorite: str = "",
         stmt = stmt.where(m.Ticket.priorite == priorite)
     if societe_id.isdigit():
         stmt = stmt.where(m.Ticket.societe_id == int(societe_id))
-    if technicien:
+    if technicien == "moi":
+        stmt = stmt.where(m.Ticket.technicien == p.name)
+    elif technicien:
         stmt = stmt.where(m.Ticket.technicien.ilike(f"%{technicien}%"))
     tickets = db.scalars(filtrer_societes(stmt, p)).all()
     filtres = {"statut": statut, "priorite": priorite, "societe_id": societe_id, "technicien": technicien}
     if request.headers.get("HX-Request"):
         return page(request, "_tickets_tableau.html", user, tickets=tickets)
     societes = db.scalars(filtrer_societes(select(m.Societe).order_by(m.Societe.nom), p)).all()
-    return page(request, "tickets.html", user, tickets=tickets, societes=societes, filtres=filtres)
+    return page(request, "tickets.html", user, tickets=tickets, societes=societes, filtres=filtres,
+                techniciens=techniciens(db))
 
 
 @router.get("/tickets/nouveau", response_class=HTMLResponse)
@@ -197,28 +206,30 @@ def ticket_nouveau(request: Request, societe_id: int | None = None, contact_id: 
         societes = db.scalars(filtrer_societes(select(m.Societe).order_by(m.Societe.nom), user.principal)).all()
         return page(request, "ticket_choix_societe.html", user, societes=societes)
     soc = societe_visible(db, societe_id, user.principal)
-    return page(request, "ticket_nouveau.html", user, societe=soc, contact_id=contact_id, erreur=None)
+    return page(request, "ticket_nouveau.html", user, societe=soc, contact_id=contact_id, erreur=None,
+                techniciens=techniciens(db))
 
 
 @router.post("/tickets")
 def ticket_creer(request: Request, societe_id: int = Form(...), contact_id: str = Form(""), solution: str = Form(...),
                  categorie: str = Form(...), description: str = Form(...), priorite: str = Form("P3"),
-                 db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+                 technicien: str = Form(""), db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
     try:
         data = s.TicketIn(societe_id=societe_id, contact_id=int(contact_id) if contact_id else None, solution=solution,
-                          categorie=categorie, description=description, priorite=priorite, canal="humain")
+                          categorie=categorie, description=description, priorite=priorite, canal="humain",
+                          technicien=technicien or None)
         ticket = api_tickets.creer_ticket(data, db, _ecrivain(user, Roles.TICKET_WRITERS))
     except (HTTPException, ValueError) as exc:
         soc = societe_visible(db, societe_id, user.principal)
         return page(request, "ticket_nouveau.html", user, societe=soc, contact_id=contact_id,
-                    erreur=getattr(exc, "detail", str(exc)))
+                    erreur=getattr(exc, "detail", str(exc)), techniciens=techniciens(db))
     return RedirectResponse(f"/app/tickets/{ticket.numero}", status_code=303)
 
 
 @router.get("/tickets/{ref}", response_class=HTMLResponse)
 def ticket(request: Request, ref: str, db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
     t = api_tickets.charger_ticket(db, ref, user.principal)
-    return page(request, "ticket.html", user, ticket=t)
+    return page(request, "ticket.html", user, ticket=t, techniciens=techniciens(db))
 
 
 @router.post("/tickets/{ref}/commentaires", response_class=HTMLResponse)

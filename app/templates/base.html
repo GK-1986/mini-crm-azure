@@ -32,5 +32,6 @@
     </nav>
   </header>
   <main class="container">{% block contenu %}{% endblock %}</main>
+  <datalist id="techniciens">{% for t in techniciens or [] %}<option value="{{ t }}">{% endfor %}</datalist>
 </body>
 </html>

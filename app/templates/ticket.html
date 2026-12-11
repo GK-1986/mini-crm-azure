@@ -20,7 +20,10 @@
     <header><strong>Mettre à jour</strong></header>
     <form method="post" action="/app/tickets/{{ ticket.numero }}/modifier">
       <select name="statut">{% for k, v in STATUTS.items() %}<option value="{{ k }}" {{ 'selected' if k == ticket.statut }}>{{ v }}</option>{% endfor %}</select>
-      <input name="technicien" placeholder="Technicien assigné" value="{{ ticket.technicien or '' }}">
+      <input name="technicien" list="techniciens" placeholder="Technicien assigné" value="{{ ticket.technicien or '' }}">
+      {% if user.has_any_role("CRM.Support") and ticket.technicien != user.name %}
+      <button type="submit" class="secondary" onclick='this.form.technicien.value={{ user.name|tojson }}; this.form.statut.value="en_cours"'>Prendre en charge</button>
+      {% endif %}
       <input name="commentaire" placeholder="Commentaire (facultatif)">
       <button type="submit">Enregistrer</button>
     </form>

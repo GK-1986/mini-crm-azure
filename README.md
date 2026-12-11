@@ -15,6 +15,7 @@ ou connaître l'avancement d'un ticket. Power Automate assure la remontée de fi
 2. [Tester l'API avec Postman](docs/02-tester-avec-postman.md)
 3. [API du cas d'usage support](docs/03-api-support.md)
 4. [Activer l'interface web](docs/04-interface-web.md)
+5. [Ajouter des ingénieurs support](docs/05-ingenieurs-support.md)
 
 ## Avancement
 
@@ -33,6 +34,7 @@ ou connaître l'avancement d'un ticket. Power Automate assure la remontée de fi
 | `CRM.Manager` | utilisateur | fiches de son équipe |
 | `CRM.Commercial` | utilisateur | lit son équipe, modifie ses fiches |
 | `CRM.Lecture` | utilisateur | lecture de son équipe |
+| `CRM.Support` | utilisateur (ingénieur support) | traite les tickets de son équipe |
 | `CRM.ScreenPop.Read` | application (CRM-ScreenPop) | lecture seule pour la remontée de fiche |
 | `CRM.CallLog.ReadWrite` | application (CRM-CallLogger) | lecture + journaux d'appel, résumés, transcriptions |
 | `CRM.Ticket.ReadWrite` | application (CRM-MCP) | lecture + tickets, commentaires, interactions, rappels |

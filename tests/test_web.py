@@ -178,3 +178,42 @@ def test_utilisateurs_reserve_aux_admins(demo):
         assert "Utilisateurs</a>" not in demo.get("/app").text
     finally:
         app.dependency_overrides.pop(get_web_user, None)
+
+
+def test_ingenieur_support_traite_un_ticket(demo):
+    from app import models as m
+    from app.db import _session_factory, get_engine
+
+    # Un ingénieur déjà connecté apparaît dans la liste des techniciens
+    with _session_factory(get_engine())() as db:
+        db.add(m.Utilisateur(object_id="ing-1", nom="Nadia (support)", roles=["CRM.Support"], groupes=[]))
+        db.add(m.Utilisateur(object_id="lec-1", nom="Léo (lecture)", roles=["CRM.Lecture"], groupes=[]))
+        db.commit()
+    user = WebUser(Principal(object_id="ing-1", name="Nadia (support)", is_application=False,
+                             roles={"CRM.Support"}), session_id="s")
+    app.dependency_overrides[get_web_user] = lambda: user
+    try:
+        liste = demo.get("/app/tickets").text
+        numero = liste.split('href="/app/tickets/TCK-')[1].split('"')[0]
+        page = demo.get(f"/app/tickets/TCK-{numero}").text
+        assert '<option value="Nadia (support)">' in page and "Léo (lecture)" not in page
+        assert "Prendre en charge" in page
+        r = demo.post(f"/app/tickets/TCK-{numero}/modifier", data={"statut": "en_cours", "technicien": "Nadia (support)"})
+        assert "Assigné à Nadia (support)" in r.text
+        mes = demo.get("/app/tickets", params={"technicien": "moi"}).text
+        assert "1 ticket(s)" in mes
+        c = demo.post(f"/app/tickets/TCK-{numero}/commentaires", data={"texte": "Diagnostic en cours"})
+        assert "Diagnostic en cours" in c.text
+        assert demo.get("/app/utilisateurs").status_code == 403
+    finally:
+        app.dependency_overrides.pop(get_web_user, None)
+
+
+def test_role_support_via_api(demo):
+    from tests.conftest import user
+    sid = demo.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    support = user("CRM.Support", name="Nadia")
+    tid = demo.get(f"/api/societes/{sid}/tickets", headers=support).json()[0]["id"]
+    r = demo.patch(f"/api/tickets/{tid}", headers=support, json={"statut": "en_attente_client", "technicien": "Nadia"})
+    assert r.status_code == 200
+    assert demo.post("/api/societes", headers=support, json={"nom": "x"}).status_code == 403
