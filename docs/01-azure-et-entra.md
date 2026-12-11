@@ -189,6 +189,26 @@ Certains abonnements (MPN, essai) n'ont aucun quota App Service par défaut. Deu
    `APP_SERVICE_SKU` (par exemple `S1` ou `P0v3`, plus chers) et/ou `APP_LOCATION` (par exemple `westeurope`), puis relancez.
    La base PostgreSQL reste en France Central.
 
+### Erreur « SkuNotAvailable » sur PostgreSQL
+
+Le niveau PostgreSQL n'est pas proposé à votre abonnement dans cette région.
+
+1. Voir les niveaux disponibles (Cloud Shell) :
+
+   ```bash
+   az postgres flexible-server list-skus --location westeurope -o table
+   ```
+
+   Cherchez une ligne `Standard_B1ms` (ou `Standard_B2s`). Essayez d'autres régions si besoin (`northeurope`, `germanywestcentral`, `swedencentral`).
+2. Supprimez le serveur en échec, sinon Azure refuse de le recréer ailleurs :
+
+   ```bash
+   az postgres flexible-server list -g rg-crm-demo --query "[].name" -o tsv
+   az postgres flexible-server delete -g rg-crm-demo -n <nom affiché> --yes
+   ```
+
+3. Dans l'environnement GitHub `production`, ajoutez la variable `PG_LOCATION` (par exemple `westeurope`) et, si besoin, `PG_SKU`. Relancez le workflow.
+
 ## En cas de problème
 
 Envoyez-moi une capture de l'étape en rouge dans l'onglet **Actions** : je corrige.

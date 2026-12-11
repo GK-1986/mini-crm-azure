@@ -10,6 +10,12 @@ param appLocation string = location
 @description('Niveau du plan App Service : B1 (environ 13 $/mois), S1, P0v3...')
 param appServiceSku string = 'B1'
 
+@description('Région de PostgreSQL (si le niveau choisi n est pas proposé dans la région principale).')
+param pgLocation string = location
+
+@description('Niveau PostgreSQL : Standard_B1ms (Burstable, le moins cher), Standard_B2s, Standard_D2ds_v5...')
+param pgSku string = 'Standard_B1ms'
+
 @description('Préfixe des noms de ressources.')
 param namePrefix string = 'crm'
 
@@ -37,6 +43,7 @@ var keyVaultName = 'kv-${namePrefix}-${take(suffix, 13)}'
 var logName = '${namePrefix}-log-${suffix}'
 var insightsName = '${namePrefix}-ai-${suffix}'
 var databaseName = 'crm'
+var pgTier = startsWith(pgSku, 'Standard_B') ? 'Burstable' : (startsWith(pgSku, 'Standard_E') ? 'MemoryOptimized' : 'GeneralPurpose')
 
 resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   name: logName
@@ -111,8 +118,8 @@ resource pgPasswordSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
 
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   name: pgServerName
-  location: location
-  sku: { name: 'Standard_B1ms', tier: 'Burstable' }
+  location: pgLocation
+  sku: { name: pgSku, tier: pgTier }
   properties: {
     version: '16'
     administratorLogin: pgAdminUser
