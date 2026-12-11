@@ -99,7 +99,21 @@ jobs:
       - name: Préparer le paquet
         run: zip -r app.zip app requirements.txt -x '*/__pycache__/*'
 
+      # Un changement de paramètres (fait par Bicep) redémarre le conteneur de déploiement d'App Service :
+      # on lui laisse le temps de redémarrer, et on retente une fois si l'envoi est interrompu.
+      - name: Attendre le redémarrage d'App Service
+        run: sleep 90
+
       - name: Déployer l'application
+        id: deploy1
+        continue-on-error: true
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ steps.infra.outputs.webAppName }}
+          package: app.zip
+
+      - name: Déployer l'application (nouvel essai)
+        if: steps.deploy1.outcome == 'failure'
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ steps.infra.outputs.webAppName }}
