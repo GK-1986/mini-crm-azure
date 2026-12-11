@@ -24,6 +24,19 @@ class Settings(BaseSettings):
         pairs = (p.split("=", 1) for p in self.app_names.split(";") if "=" in p)
         return {k.strip().lower(): v.strip() for k, v in pairs}
 
+    # Interface web (app registration CRM-Web)
+    web_client_id: str = ""
+    web_client_secret: str = ""
+    public_base_url: str = ""  # https://crm-web-xxx.azurewebsites.net
+
+    @property
+    def web_enabled(self) -> bool:
+        return bool(self.web_client_id and self.web_client_secret and self.api_app_id_uri)
+
+    @property
+    def web_scopes(self) -> list[str]:
+        return [f"{self.api_app_id_uri}/{self.required_scope}"]
+
     # Région par défaut pour interpréter les numéros saisis sans indicatif
     default_phone_region: str = "FR"
 

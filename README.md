@@ -14,14 +14,15 @@ ou connaître l'avancement d'un ticket. Power Automate assure la remontée de fi
 1. [Préparer Azure, Entra ID et GitHub](docs/01-azure-et-entra.md) (une seule fois)
 2. [Tester l'API avec Postman](docs/02-tester-avec-postman.md)
 3. [API du cas d'usage support](docs/03-api-support.md)
+4. [Activer l'interface web](docs/04-interface-web.md)
 
 ## Avancement
 
 | Étape | Contenu | État |
 | --- | --- | --- |
-| 1 | Fondations Azure, sécurité, déploiement | fait (en attente de configuration Azure) |
+| 1 | Fondations Azure, sécurité, déploiement | fait |
 | 2 | API support : sociétés, contrats, tickets, interactions, droits | fait |
-| 3 | Interface web | à venir |
+| 3 | Interface web (connexion Entra ID, tickets, remontée de fiche) | fait |
 | 4 | Démo Nimbus + Power Automate | à venir |
 
 ## Rôles

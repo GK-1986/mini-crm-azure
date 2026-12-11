@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block contenu %}
+<h2>Nouveau ticket · {{ societe.nom }}</h2>
+{% if erreur %}<article><strong>Création impossible :</strong> {{ erreur }}</article>{% endif %}
+<form method="post" action="/app/tickets">
+  <input type="hidden" name="societe_id" value="{{ societe.id }}">
+  <label>Contact appelant
+    <select name="contact_id">
+      <option value="">(aucun)</option>
+      {% for c in societe.contacts %}<option value="{{ c.id }}" {{ 'selected' if c.id|string == contact_id|string }}>{{ c.prenom }} {{ c.nom }}{% if not c.autorise %} (non autorisé){% endif %}</option>{% endfor %}
+    </select>
+  </label>
+  <div class="grid">
+    <label>Solution <select name="solution">{% for so in SOLUTIONS %}<option>{{ so }}</option>{% endfor %}</select></label>
+    <label>Catégorie <select name="categorie"><option>Panne</option><option>Demande</option><option>Question</option></select></label>
+    <label>Priorité <select name="priorite"><option>P1</option><option>P2</option><option selected>P3</option><option>P4</option></select></label>
+  </div>
+  <label>Description <textarea name="description" required></textarea></label>
+  <button type="submit">Créer le ticket</button>
+</form>
+{% endblock %}

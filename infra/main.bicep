@@ -19,6 +19,13 @@ param pgSku string = 'Standard_B1ms'
 @description('Noms lisibles des applications clientes : client-id=CRM-MCP;client-id=CRM-ScreenPop')
 param appNames string = ''
 
+@description('ID client de l app registration CRM-Web (interface web). Vide = interface désactivée.')
+param webClientId string = ''
+
+@secure()
+@description('Secret de CRM-Web (stocké dans Key Vault).')
+param webClientSecret string = ''
+
 @description('Préfixe des noms de ressources.')
 param namePrefix string = 'crm'
 
@@ -119,6 +126,12 @@ resource pgPasswordSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
   properties: { value: pgAdminPassword }
 }
 
+resource webSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = if (!empty(webClientSecret)) {
+  parent: keyVault
+  name: 'web-client-secret'
+  properties: { value: webClientSecret }
+}
+
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   name: pgServerName
   location: pgLocation
@@ -158,12 +171,15 @@ resource appSettings 'Microsoft.Web/sites/config@2023-12-01' = {
     API_CLIENT_ID: apiClientId
     API_APP_ID_URI: apiAppIdUri
     APP_NAMES: appNames
+    PUBLIC_BASE_URL: 'https://${webApp.properties.defaultHostName}'
+    WEB_CLIENT_ID: webClientId
+    WEB_CLIENT_SECRET: empty(webClientSecret) ? '' : '@Microsoft.KeyVault(SecretUri=${keyVault.properties.vaultUri}secrets/web-client-secret)'
     PGHOST: postgres.properties.fullyQualifiedDomainName
     PGDATABASE: databaseName
     PGUSER: pgAdminUser
     PGPASSWORD: '@Microsoft.KeyVault(SecretUri=${pgPasswordSecret.properties.secretUri})'
   }
-  dependsOn: [ pgDatabase ]
+  dependsOn: [ pgDatabase, webSecret ]
 }
 
 output webAppName string = webApp.name

@@ -94,7 +94,12 @@ def get_principal(
 ) -> Principal:
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise _unauthorized("Jeton Bearer manquant")
-    claims = decode_token(credentials.credentials, settings)
+    return principal_from_token(credentials.credentials, settings)
+
+
+def principal_from_token(token: str, settings: Settings) -> Principal:
+    """Valide un jeton d'accès CRM-API et en déduit l'appelant (API et interface web)."""
+    claims = decode_token(token, settings)
 
     scopes = set(claims.get("scp", "").split()) if claims.get("scp") else set()
     # Jeton d'application (client credentials) : pas de scp, idtyp=app

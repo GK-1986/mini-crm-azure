@@ -1,0 +1,141 @@
+"""Interface web : pages rendues pour un utilisateur connecté (la connexion Microsoft est simulée)."""
+import pytest
+
+from app.auth import Principal
+from app.main import app
+from app.web.session import WebUser, get_web_user
+from tests.conftest import ADMIN
+
+
+def connecte(*roles, groups=()):
+    user = WebUser(Principal(object_id="u1", name="Quang Test", is_application=False,
+                             roles=set(roles), groups=set(groups)), session_id="s1")
+    app.dependency_overrides[get_web_user] = lambda: user
+
+
+@pytest.fixture
+def web(demo):
+    connecte("CRM.Admin")
+    yield demo
+    app.dependency_overrides.pop(get_web_user, None)
+
+
+def test_non_connecte_redirige_vers_login(client):
+    r = client.get("/app/tickets/TCK-1?x=1", follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/app/login?next=/app/tickets/TCK-1?x=1"
+
+
+def test_racine_redirige_vers_app(client):
+    assert client.get("/", follow_redirects=False).headers["location"] == "/app"
+
+
+def test_accueil(web):
+    r = web.get("/app")
+    assert r.status_code == 200
+    assert "Tickets ouverts (2)" in r.text
+    assert "Rappels à faire (1)" in r.text
+    assert "Quang Test" in r.text
+
+
+def test_recherche_par_nom_et_par_numero(web):
+    assert "Banque Horizon" in web.get("/app/societes", params={"q": "banque"}).text
+    r = web.get("/app/societes", params={"q": "06 39 98 01 01"}, headers={"HX-Request": "true"})
+    assert "Acme Industries" in r.text and "<html" not in r.text
+
+
+def test_remontee_de_fiche(web):
+    r = web.get("/app/fiche", params={"telephone": "+33639980101"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"].startswith("/app/societes/")
+    page = web.get(r.headers["location"])
+    assert "appelant" in page.text and "Marie" in page.text and "CT-2026-001" in page.text
+
+
+def test_remontee_de_fiche_inconnue(web):
+    assert "Appelant inconnu" in web.get("/app/fiche", params={"telephone": "+33639989999"}).text
+
+
+def test_creer_commenter_modifier_ticket(web):
+    sid = web.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    r = web.post("/app/tickets", data={"societe_id": sid, "solution": "Teams", "categorie": "Panne",
+                                        "description": "Écran noir", "priorite": "P2"}, follow_redirects=False)
+    assert r.status_code == 303
+    url = r.headers["location"]
+    assert "Écran noir" in web.get(url).text
+    numero = url.rsplit("/", 1)[1]
+    h = web.post(f"/app/tickets/{numero}/commentaires", data={"texte": "Rappel client", "visible_client": "1"})
+    assert "Rappel client" in h.text and "<html" not in h.text
+    r = web.post(f"/app/tickets/{numero}/modifier", data={"statut": "en_cours", "technicien": "Karim"})
+    assert "En cours" in r.text and "Karim" in r.text
+
+
+def test_creation_refusee_affiche_le_motif(web):
+    sid = web.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    r = web.post("/app/tickets", data={"societe_id": sid, "solution": "Zoom", "categorie": "Panne",
+                                        "description": "x"})
+    assert "Création impossible" in r.text and "Zoom" in r.text
+
+
+def test_lecture_seule_sans_bouton_ni_ecriture(demo):
+    connecte("CRM.Lecture")
+    try:
+        sid = demo.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+        assert "Créer un ticket" not in demo.get(f"/app/societes/{sid}").text
+        r = demo.post("/app/tickets", data={"societe_id": sid, "solution": "Teams", "categorie": "Panne",
+                                             "description": "x"})
+        assert "Création impossible" in r.text
+    finally:
+        app.dependency_overrides.pop(get_web_user, None)
+
+
+def test_page_inexistante_lisible(web):
+    r = web.get("/app/tickets/TCK-2099-999999")
+    assert r.status_code == 404 and "Ticket introuvable" in r.text
+
+
+class FauxMsal:
+    """Simule MSAL : connexion Microsoft réussie, jeton CRM-API signé par la clé de test."""
+
+    def __init__(self, token):
+        self.token = token
+
+    def initiate_auth_code_flow(self, scopes, redirect_uri):
+        assert scopes == ["api://crm-api/CRM.Access"]
+        return {"auth_uri": "https://login.microsoftonline.com/fake", "state": "s", "redirect_uri": redirect_uri}
+
+    def acquire_token_by_auth_code_flow(self, flow, params):
+        return {"access_token": self.token} if params.get("code") == "ok" else {"error": "invalid_grant"}
+
+    def get_accounts(self):
+        return [{"home_account_id": "x"}]
+
+    def acquire_token_silent(self, scopes, account):
+        return {"access_token": self.token}
+
+
+def test_parcours_de_connexion_complet(demo, monkeypatch):
+    from app.web import session
+    from tests.conftest import make_token
+
+    monkeypatch.setattr(session, "_msal_app", lambda settings, cache=None: FauxMsal(make_token(roles=["CRM.Admin"])))
+    r = demo.get("/app/login", params={"next": "/app/societes"}, follow_redirects=False)
+    assert r.headers["location"] == "https://login.microsoftonline.com/fake"
+    assert "crm_session" in r.cookies
+    r = demo.get("/app/auth/callback", params={"code": "ok", "state": "s"}, follow_redirects=False)
+    assert r.headers["location"] == "/app/societes"
+    page = demo.get("/app/societes")
+    assert page.status_code == 200 and "Acme Industries" in page.text and "Alice Test" in page.text
+    demo.get("/app/logout", follow_redirects=False)
+    assert demo.get("/app", follow_redirects=False).status_code == 303
+
+
+def test_utilisateur_sans_role_refuse(demo, monkeypatch):
+    from app.web import session
+    from tests.conftest import make_token
+
+    monkeypatch.setattr(session, "_msal_app", lambda settings, cache=None: FauxMsal(make_token(roles=[])))
+    demo.get("/app/login", follow_redirects=False)
+    demo.get("/app/auth/callback", params={"code": "ok", "state": "s"}, follow_redirects=False)
+    r = demo.get("/app")
+    assert r.status_code == 403 and "Aucun rôle CRM" in r.text

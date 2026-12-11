@@ -1,0 +1,8 @@
+<div id="historique">
+{% for e in ticket.historique %}
+  <p class="{{ '' if e.visible_client else 'interne' }}">
+    <small>{{ e.date|date_fr }} · {{ e.auteur }}{% if not e.visible_client %} · interne{% endif %}</small><br>
+    {% if e.type == "changement_statut" %}<strong>{{ e.texte }}</strong>{% else %}{{ e.texte }}{% endif %}
+  </p>
+{% endfor %}
+</div>

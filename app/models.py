@@ -153,3 +153,13 @@ class Interaction(Base):
     nimbus_session_id: Mapped[str | None] = mapped_column(String(100))
     auteur: Mapped[str] = mapped_column(String(200))
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+
+class WebSession(Base):
+    """Session de l'interface web : cache de jetons MSAL (le navigateur ne garde qu'un identifiant)."""
+
+    __tablename__ = "web_sessions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+    maj_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant, onupdate=maintenant)

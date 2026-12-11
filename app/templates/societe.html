@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block titre %}{{ societe.nom }} · Mini CRM{% endblock %}
+{% block contenu %}
+<hgroup>
+  <h2>{{ societe.nom }}</h2>
+  <p>{{ societe.telephones|map(attribute="numero")|join(" · ") }}</p>
+</hgroup>
+{% if peut_ecrire %}<a role="button" href="/app/tickets/nouveau?societe_id={{ societe.id }}{% if contact_appelant %}&contact_id={{ contact_appelant }}{% endif %}">Créer un ticket</a>{% endif %}
+
+<div class="grid">
+  <article>
+    <header><strong>Contacts</strong></header>
+    {% for c in societe.contacts %}
+      <p class="{{ 'appelant' if c.id == contact_appelant }}">
+        <strong>{{ c.prenom }} {{ c.nom }}</strong>{% if c.id == contact_appelant %} · <em>appelant</em>{% endif %}<br>
+        {{ c.fonction or "" }} {{ c.email or "" }}<br>
+        {{ c.telephones|map(attribute="numero")|join(", ") }}<br>
+        {% if c.autorise %}<span class="badge s-resolu">autorisé</span>{% else %}<span class="badge p-P1">non autorisé</span>{% endif %}
+      </p>
+    {% else %}<p>Aucun contact.</p>{% endfor %}
+  </article>
+  <article>
+    <header><strong>Contrats</strong></header>
+    {% for ct in contrats %}
+      <p>
+        <strong>{{ ct.reference }}</strong> · {{ ct.niveau_service }}
+        <span class="badge {{ 's-resolu' if ct.statut == 'actif' else 'p-P1' }}">{{ ct.statut }}</span><br>
+        {{ ct.solutions|join(", ") }}<br>
+        <small>Délais : P1 {{ ct.delai_p1_heures }} h · P2 {{ ct.delai_p2_heures }} h · P3 {{ ct.delai_p3_heures }} h · P4 {{ ct.delai_p4_heures }} h<br>
+        Du {{ ct.date_debut|date_fr(False) }} au {{ ct.date_fin|date_fr(False) }}</small>
+      </p>
+    {% else %}<p>Aucun contrat.</p>{% endfor %}
+  </article>
+</div>
+
+<h3>Tickets</h3>
+<table class="striped">
+  <thead><tr><th>Ticket</th><th>Sujet</th><th>Priorité</th><th>Statut</th><th>Technicien</th><th>Échéance</th></tr></thead>
+  <tbody>{% with avec_societe=False %}{% include "_ticket_lignes.html" %}{% endwith %}</tbody>
+</table>
+
+<h3>Interactions et rappels</h3>
+<table>
+  <thead><tr><th>Date</th><th>Canal</th><th>Motif et résumé</th><th>Appel</th><th>Rappel</th></tr></thead>
+  <tbody>
+  {% for i in interactions %}
+    <tr>
+      <td>{{ (i.debut or i.cree_le)|date_fr }}</td>
+      <td>{{ i.canal }}{% if i.sens %} {{ i.sens }}{% endif %}</td>
+      <td><strong>{{ i.motif }}</strong><br>{{ i.resume or "" }}
+        {% if i.transcription %}<details><summary>Transcription</summary><small>{{ i.transcription }}</small></details>{% endif %}</td>
+      <td>{{ i.numero or "" }}{% if i.duree_secondes %}<br>{{ i.duree_secondes // 60 }} min {{ i.duree_secondes % 60 }} s{% endif %}</td>
+      <td>{% if i.date_rappel %}{{ i.date_rappel|date_fr }} {% if i.rappel_fait %}(fait){% endif %}{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5">Aucune interaction.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

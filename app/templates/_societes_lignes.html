@@ -1,0 +1,8 @@
+{% for soc in societes %}
+<tr>
+  <td><a href="/app/societes/{{ soc.id }}">{{ soc.nom }}</a></td>
+  <td>{{ soc.telephones|map(attribute="numero")|join(", ") }}</td>
+</tr>
+{% else %}
+<tr><td colspan="2">Aucune société trouvée{% if q %} pour « {{ q }} »{% endif %}.</td></tr>
+{% endfor %}

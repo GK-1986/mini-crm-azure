@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block contenu %}
+<h2>Sociétés clientes</h2>
+<input type="search" name="q" value="{{ q }}" placeholder="Nom ou numéro de téléphone"
+       hx-get="/app/societes" hx-trigger="input changed delay:300ms, search" hx-target="#lignes">
+<table class="striped">
+  <thead><tr><th>Société</th><th>Téléphones</th></tr></thead>
+  <tbody id="lignes">{% include "_societes_lignes.html" %}</tbody>
+</table>
+{% endblock %}

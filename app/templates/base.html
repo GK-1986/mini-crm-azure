@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titre %}Mini CRM support{% endblock %}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <style>
+    :root { --pico-font-size: 95%; }
+    .badge { display:inline-block; padding:.1rem .5rem; border-radius:1rem; font-size:.8rem; background:var(--pico-secondary-background); color:var(--pico-secondary-inverse); white-space:nowrap; }
+    .s-nouveau { background:#1f6feb; color:#fff } .s-en_cours { background:#9a6700; color:#fff }
+    .s-en_attente_client { background:#8250df; color:#fff } .s-resolu { background:#1a7f37; color:#fff } .s-clos { background:#6e7781; color:#fff }
+    .p-P1 { background:#cf222e; color:#fff } .p-P2 { background:#bc4c00; color:#fff } .p-P3 { background:#6e7781; color:#fff } .p-P4 { background:#afb8c1; color:#000 }
+    .retard { color:#cf222e; font-weight:600 }
+    .interne { opacity:.75; border-left:3px solid #afb8c1; padding-left:.6rem }
+    .appelant { outline:2px solid #1f6feb; border-radius:.4rem }
+    nav .user { font-size:.85rem }
+    table td, table th { vertical-align: top }
+  </style>
+</head>
+<body>
+  <header class="container">
+    <nav>
+      <ul><li><a href="/app"><strong>Mini CRM support</strong></a></li><li><a href="/app/societes">Sociétés</a></li></ul>
+      {% if user %}
+      <ul>
+        <li class="user">{{ user.name }} · {{ user.roles|sort|join(", ") }}</li>
+        <li><a href="/app/logout">Se déconnecter</a></li>
+      </ul>
+      {% endif %}
+    </nav>
+  </header>
+  <main class="container">{% block contenu %}{% endblock %}</main>
+</body>
+</html>

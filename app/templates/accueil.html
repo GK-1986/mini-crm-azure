@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block contenu %}
+<form action="/app/societes" method="get" role="search">
+  <input type="search" name="q" placeholder="Nom de société ou numéro de téléphone" aria-label="Rechercher">
+  <input type="submit" value="Rechercher">
+</form>
+
+<h3>Tickets ouverts ({{ tickets|length }})</h3>
+<div class="overflow-auto">
+<table class="striped">
+  <thead><tr><th>Ticket</th><th>Société</th><th>Sujet</th><th>Priorité</th><th>Statut</th><th>Technicien</th><th>Échéance</th></tr></thead>
+  <tbody>{% with avec_societe=True %}{% include "_ticket_lignes.html" %}{% endwith %}</tbody>
+</table>
+</div>
+
+<h3>Rappels à faire ({{ rappels|length }})</h3>
+<table>
+  <thead><tr><th>Date souhaitée</th><th>Société</th><th>Motif</th><th>Résumé</th><th></th></tr></thead>
+  <tbody>
+  {% for i, soc in rappels %}
+    <tr>
+      <td>{{ i.date_rappel|date_fr }}</td>
+      <td><a href="/app/societes/{{ soc.id }}">{{ soc.nom }}</a></td>
+      <td>{{ i.motif }}</td><td>{{ i.resume or "" }}</td>
+      <td>{% if peut_ecrire %}<button class="outline secondary" hx-post="/app/interactions/{{ i.id }}/rappel-fait" hx-target="closest tr" hx-swap="outerHTML">Fait</button>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5">Aucun rappel en attente.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

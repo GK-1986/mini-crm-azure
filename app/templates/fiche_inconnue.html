@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block contenu %}
+<article>
+  <h2>Appelant inconnu</h2>
+  <p>Le numéro <strong>{{ numero }}</strong> ne correspond à aucune société ni aucun contact.</p>
+  <a href="/app/societes">Rechercher la société par son nom</a>
+</article>
+{% endblock %}

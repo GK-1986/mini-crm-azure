@@ -1,0 +1,224 @@
+"""Interface web : pages HTML rendues côté serveur, avec HTMX pour les mises à jour partielles."""
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app import models as m
+from app import schemas as s
+from app.access import filtrer_societes, societe_visible
+from app.auth import Roles
+from app.config import Settings, get_settings
+from app.db import get_db
+from app.routers import interactions as api_interactions
+from app.routers import societes as api_societes
+from app.routers import tickets as api_tickets
+from app.web import session as websession
+from app.web.session import COOKIE, WebUser, get_web_user
+
+router = APIRouter(prefix="/app", include_in_schema=False)
+templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "templates")
+PARIS = ZoneInfo("Europe/Paris")
+
+STATUTS = api_tickets.LIBELLES_STATUT
+SOLUTIONS = ["Teams", "Zoom", "Webex", "Alcatel", "Contact Center"]
+
+
+def date_fr(value: datetime | None, avec_heure: bool = True) -> str:
+    if value is None:
+        return ""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(PARIS).strftime("%d/%m/%Y %H:%M" if avec_heure else "%d/%m/%Y")
+
+
+def en_retard(ticket) -> bool:
+    if ticket.echeance is None or ticket.statut not in m.STATUTS_OUVERTS:
+        return False
+    ech = ticket.echeance if ticket.echeance.tzinfo else ticket.echeance.replace(tzinfo=timezone.utc)
+    return ech < datetime.now(timezone.utc)
+
+
+templates.env.filters["date_fr"] = date_fr
+templates.env.globals.update(STATUTS=STATUTS, SOLUTIONS=SOLUTIONS, en_retard=en_retard)
+
+
+def page(request: Request, name: str, user: WebUser | None, **ctx) -> HTMLResponse:
+    p = user.principal if user else None
+    return templates.TemplateResponse(
+        request,
+        name,
+        {
+            "user": p,
+            "peut_ecrire": bool(p and p.has_any_role(*Roles.TICKET_WRITERS)),
+            **ctx,
+        },
+    )
+
+
+# ---------- Connexion ----------
+
+@router.get("/login")
+def login(request: Request, next: str = "/app", db: Session = Depends(get_db),
+          settings: Settings = Depends(get_settings)):
+    if not settings.web_enabled:
+        return page(request, "erreur.html", None, titre="Interface web non configurée",
+                    message="L'app registration CRM-Web n'est pas encore renseignée (voir docs/04-interface-web.md).")
+    url, sid = websession.start_login(db, request, settings, next)
+    resp = RedirectResponse(url, status_code=303)
+    resp.set_cookie(COOKIE, sid, httponly=True, secure=request.url.scheme == "https" or bool(settings.public_base_url),
+                    samesite="lax", max_age=8 * 3600)
+    return resp
+
+
+@router.get("/auth/callback")
+def callback(request: Request, db: Session = Depends(get_db), settings: Settings = Depends(get_settings)):
+    try:
+        return RedirectResponse(websession.finish_login(db, request, settings), status_code=303)
+    except websession.LoginRequired:
+        return RedirectResponse("/app/login", status_code=303)
+    except HTTPException as exc:
+        return page(request, "erreur.html", None, titre="Connexion impossible", message=exc.detail)
+
+
+@router.get("/logout")
+def logout(request: Request, db: Session = Depends(get_db), settings: Settings = Depends(get_settings)):
+    websession.logout(db, request)
+    resp = RedirectResponse(
+        f"https://login.microsoftonline.com/{settings.azure_tenant_id}/oauth2/v2.0/logout", status_code=303
+    )
+    resp.delete_cookie(COOKIE)
+    return resp
+
+
+# ---------- Pages ----------
+
+@router.get("", response_class=HTMLResponse)
+def accueil(request: Request, db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+    p = user.principal
+    tickets = db.scalars(
+        filtrer_societes(
+            select(m.Ticket).join(m.Societe, m.Ticket.societe_id == m.Societe.id)
+            .where(m.Ticket.statut.in_(m.STATUTS_OUVERTS)).order_by(m.Ticket.echeance), p)
+    ).all()
+    rappels = db.execute(
+        filtrer_societes(
+            select(m.Interaction, m.Societe).join(m.Societe, m.Interaction.societe_id == m.Societe.id)
+            .where(m.Interaction.date_rappel.is_not(None), m.Interaction.rappel_fait.is_(False))
+            .order_by(m.Interaction.date_rappel), p)
+    ).all()
+    return page(request, "accueil.html", user, tickets=tickets, rappels=rappels)
+
+
+def _ressemble_a_un_numero(q: str) -> bool:
+    return bool(re.fullmatch(r"[+\d][\d\s.\-()]{5,}", q.strip()))
+
+
+@router.get("/societes", response_class=HTMLResponse)
+def societes(request: Request, q: str = "", db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+    p = user.principal
+    stmt = select(m.Societe).order_by(m.Societe.nom).limit(100)
+    if q and _ressemble_a_un_numero(q):
+        try:
+            res = api_societes.rechercher_par_telephone(q, db, p)
+            liste = [db.get(m.Societe, res.societe.id)] if res.trouve else []
+        except HTTPException:
+            liste = []
+    else:
+        if q:
+            stmt = stmt.where(m.Societe.nom.ilike(f"%{q}%"))
+        liste = db.scalars(filtrer_societes(stmt, p)).all()
+    gabarit = "_societes_lignes.html" if request.headers.get("HX-Request") else "societes.html"
+    return page(request, gabarit, user, societes=liste, q=q)
+
+
+@router.get("/societes/{societe_id}", response_class=HTMLResponse)
+def societe(request: Request, societe_id: int, contact: int | None = None, db: Session = Depends(get_db),
+            user: WebUser = Depends(get_web_user)):
+    p = user.principal
+    soc = societe_visible(db, societe_id, p)
+    tickets = api_societes.lister_tickets_societe(societe_id, False, db, p)
+    interactions = api_societes.lister_interactions(societe_id, False, db, p)
+    return page(request, "societe.html", user, societe=soc, tickets=tickets, interactions=interactions,
+                contrats=soc.contrats, contact_appelant=contact)
+
+
+@router.get("/fiche", response_class=HTMLResponse)
+def fiche(request: Request, telephone: str = Query(...), db: Session = Depends(get_db),
+          user: WebUser = Depends(get_web_user)):
+    """Remontée de fiche : URL ouverte par Nimbus lors d'un appel entrant."""
+    try:
+        res = api_societes.rechercher_par_telephone(telephone, db, user.principal)
+    except HTTPException as exc:
+        return page(request, "erreur.html", user, titre="Numéro illisible", message=exc.detail)
+    if not res.trouve:
+        return page(request, "fiche_inconnue.html", user, numero=res.numero)
+    url = f"/app/societes/{res.societe.id}"
+    if res.contact:
+        url += f"?contact={res.contact.id}"
+    return RedirectResponse(url, status_code=303)
+
+
+@router.get("/tickets/nouveau", response_class=HTMLResponse)
+def ticket_nouveau(request: Request, societe_id: int, contact_id: int | None = None, db: Session = Depends(get_db),
+                   user: WebUser = Depends(get_web_user)):
+    soc = societe_visible(db, societe_id, user.principal)
+    return page(request, "ticket_nouveau.html", user, societe=soc, contact_id=contact_id, erreur=None)
+
+
+@router.post("/tickets")
+def ticket_creer(request: Request, societe_id: int = Form(...), contact_id: str = Form(""), solution: str = Form(...),
+                 categorie: str = Form(...), description: str = Form(...), priorite: str = Form("P3"),
+                 db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+    try:
+        data = s.TicketIn(societe_id=societe_id, contact_id=int(contact_id) if contact_id else None, solution=solution,
+                          categorie=categorie, description=description, priorite=priorite, canal="humain")
+        ticket = api_tickets.creer_ticket(data, db, _ecrivain(user, Roles.TICKET_WRITERS))
+    except (HTTPException, ValueError) as exc:
+        soc = societe_visible(db, societe_id, user.principal)
+        return page(request, "ticket_nouveau.html", user, societe=soc, contact_id=contact_id,
+                    erreur=getattr(exc, "detail", str(exc)))
+    return RedirectResponse(f"/app/tickets/{ticket.numero}", status_code=303)
+
+
+@router.get("/tickets/{ref}", response_class=HTMLResponse)
+def ticket(request: Request, ref: str, db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+    t = api_tickets.charger_ticket(db, ref, user.principal)
+    return page(request, "ticket.html", user, ticket=t)
+
+
+@router.post("/tickets/{ref}/commentaires", response_class=HTMLResponse)
+def ticket_commenter(request: Request, ref: str, texte: str = Form(...), visible_client: str = Form(""),
+                     db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.TICKET_WRITERS)
+    api_tickets.commenter(ref, s.CommentaireIn(texte=texte, visible_client=bool(visible_client)), db, p)
+    t = api_tickets.charger_ticket(db, ref, p)
+    return page(request, "_historique.html", user, ticket=t)
+
+
+@router.post("/tickets/{ref}/modifier")
+def ticket_modifier(ref: str, statut: str = Form(...), technicien: str = Form(""), commentaire: str = Form(""),
+                    db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.TICKET_WRITERS)
+    t = api_tickets.charger_ticket(db, ref, p)
+    data = s.TicketPatch(statut=statut, technicien=technicien or None, commentaire=commentaire or None)
+    api_tickets.modifier_ticket(ref, data, db, p)
+    return RedirectResponse(f"/app/tickets/{t.numero}", status_code=303)
+
+
+@router.post("/interactions/{interaction_id}/rappel-fait", response_class=HTMLResponse)
+def rappel_fait(interaction_id: int, db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+    api_interactions.rappel_fait(interaction_id, db, _ecrivain(user, Roles.INTERACTION_WRITERS))
+    return HTMLResponse("")
+
+
+def _ecrivain(user: WebUser, roles: set[str]):
+    if not user.principal.has_any_role(*roles):
+        raise HTTPException(403, "Votre rôle ne permet pas cette modification")
+    return user.principal

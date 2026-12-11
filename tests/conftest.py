@@ -9,6 +9,8 @@ os.environ.update(
     API_CLIENT_ID=API_CLIENT_ID,
     API_APP_ID_URI="api://crm-api",
     DATABASE_URL_OVERRIDE="sqlite+pysqlite:///:memory:",
+    WEB_CLIENT_ID="web-client",
+    WEB_CLIENT_SECRET="web-secret",
     APP_NAMES="aaaa-mcp=CRM-MCP;aaaa-screenpop=CRM-ScreenPop;aaaa-calllogger=CRM-CallLogger",
 )
 

@@ -67,6 +67,7 @@ jobs:
         id: infra
         env:
           PG_ADMIN_PASSWORD: ${{ secrets.PG_ADMIN_PASSWORD }}
+          WEB_CLIENT_SECRET: ${{ secrets.WEB_CLIENT_SECRET }}
         run: |
           outputs=$(az deployment group create \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
@@ -76,6 +77,8 @@ jobs:
                          apiAppIdUri="${{ vars.API_APP_ID_URI }}" \
                          pgAdminPassword="$PG_ADMIN_PASSWORD" \
                          appNames="${{ vars.APP_NAMES }}" \
+                         webClientId="${{ vars.WEB_CLIENT_ID }}" \
+                         webClientSecret="$WEB_CLIENT_SECRET" \
                          appServiceSku="${{ vars.APP_SERVICE_SKU || 'B1' }}" \
                          ${{ vars.APP_LOCATION && format('appLocation={0}', vars.APP_LOCATION) || '' }} \
                          ${{ vars.PG_LOCATION && format('pgLocation={0}', vars.PG_LOCATION) || '' }} \

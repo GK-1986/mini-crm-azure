@@ -1,11 +1,16 @@
 """Mini CRM support : point d'entrée de l'application."""
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import RedirectResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.auth import Principal, Roles, get_principal, require_roles
 from app.db import init_db
 from app.routers import admin, interactions, societes, tickets
+from app.web import pages
+from app.web.session import LoginRequired
 
 
 @asynccontextmanager
@@ -16,7 +21,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Mini CRM support",
-    version="0.2.0",
+    version="0.3.0",
     description=(
         "API du mini CRM de démo : sociétés clientes, contrats, tickets, interactions et rappels. "
         "Authentification par jeton Microsoft Entra ID."
@@ -28,6 +33,30 @@ app.include_router(societes.router)
 app.include_router(tickets.router)
 app.include_router(interactions.router)
 app.include_router(admin.router)
+app.include_router(pages.router)
+
+
+@app.exception_handler(LoginRequired)
+async def vers_connexion(request: Request, _: LoginRequired):
+    cible = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    if request.headers.get("HX-Request"):
+        return RedirectResponse("/app/login", status_code=303, headers={"HX-Redirect": "/app/login"})
+    return RedirectResponse(f"/app/login?next={cible}", status_code=303)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def erreurs(request: Request, exc: StarletteHTTPException):
+    """Les pages /app affichent une page d'erreur lisible ; l'API garde ses réponses JSON."""
+    if request.url.path.startswith("/app") and not request.headers.get("HX-Request"):
+        resp = pages.page(request, "erreur.html", None, titre=f"Erreur {exc.status_code}", message=exc.detail)
+        resp.status_code = exc.status_code
+        return resp
+    return await http_exception_handler(request, exc)
+
+
+@app.get("/", include_in_schema=False)
+def racine():
+    return RedirectResponse("/app")
 
 
 @app.get("/health", tags=["Supervision"])

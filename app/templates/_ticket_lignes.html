@@ -1,0 +1,13 @@
+{% for t in tickets %}
+<tr>
+  <td><a href="/app/tickets/{{ t.numero }}">{{ t.numero }}</a></td>
+  {% if avec_societe %}<td><a href="/app/societes/{{ t.societe_id }}">{{ t.societe.nom }}</a></td>{% endif %}
+  <td>{{ t.solution }} · {{ t.categorie }}</td>
+  <td><span class="badge p-{{ t.priorite }}">{{ t.priorite }}</span></td>
+  <td><span class="badge s-{{ t.statut }}">{{ STATUTS[t.statut] }}</span></td>
+  <td>{{ t.technicien or "—" }}</td>
+  <td class="{{ 'retard' if en_retard(t) }}">{{ t.echeance|date_fr }}</td>
+</tr>
+{% else %}
+<tr><td colspan="7">Aucun ticket.</td></tr>
+{% endfor %}
