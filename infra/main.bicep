@@ -4,6 +4,12 @@
 @description('Région Azure (par défaut celle du groupe de ressources).')
 param location string = resourceGroup().location
 
+@description('Région de l App Service (peut différer de la base si le quota manque dans la région principale).')
+param appLocation string = location
+
+@description('Niveau du plan App Service : B1 (environ 13 $/mois), S1, P0v3...')
+param appServiceSku string = 'B1'
+
 @description('Préfixe des noms de ressources.')
 param namePrefix string = 'crm'
 
@@ -53,15 +59,15 @@ resource insights 'Microsoft.Insights/components@2020-02-02' = {
 
 resource plan 'Microsoft.Web/serverfarms@2023-12-01' = {
   name: planName
-  location: location
+  location: appLocation
   kind: 'linux'
-  sku: { name: 'B1', tier: 'Basic' }
+  sku: { name: appServiceSku }
   properties: { reserved: true }
 }
 
 resource webApp 'Microsoft.Web/sites@2023-12-01' = {
   name: webAppName
-  location: location
+  location: appLocation
   kind: 'app,linux'
   identity: { type: 'SystemAssigned' }
   properties: {

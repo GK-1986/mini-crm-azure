@@ -75,6 +75,8 @@ jobs:
             --parameters apiClientId="${{ vars.API_CLIENT_ID }}" \
                          apiAppIdUri="${{ vars.API_APP_ID_URI }}" \
                          pgAdminPassword="$PG_ADMIN_PASSWORD" \
+                         appServiceSku="${{ vars.APP_SERVICE_SKU || 'B1' }}" \
+                         ${{ vars.APP_LOCATION && format('appLocation={0}', vars.APP_LOCATION) || '' }} \
             --query properties.outputs -o json)
           echo "webAppName=$(echo "$outputs" | jq -r .webAppName.value)" >> "$GITHUB_OUTPUT"
           echo "webAppUrl=$(echo "$outputs" | jq -r .webAppUrl.value)" >> "$GITHUB_OUTPUT"

@@ -178,6 +178,17 @@ Sur GitHub, dépôt `mini-crm-azure` > **Settings**.
 
 Ensuite, passez au guide [02-tester-avec-postman.md](02-tester-avec-postman.md).
 
+### Erreur « SubscriptionIsOverQuotaForSku » (quota App Service à 0)
+
+Certains abonnements (MPN, essai) n'ont aucun quota App Service par défaut. Deux solutions :
+
+1. **Demander le quota (recommandé)** : portail Azure > **Quotas** > **App Service** > filtre région **France Central** >
+   ligne **B1** (ou *Basic*) > crayon **Adjust** / **New quota request** > nouvelle limite **3** > **Submit**.
+   L'approbation est souvent automatique en quelques minutes. Relancez ensuite le workflow.
+2. **Changer de niveau ou de région sans toucher au code** : dans l'environnement GitHub `production`, ajoutez la variable
+   `APP_SERVICE_SKU` (par exemple `S1` ou `P0v3`, plus chers) et/ou `APP_LOCATION` (par exemple `westeurope`), puis relancez.
+   La base PostgreSQL reste en France Central.
+
 ## En cas de problème
 
 Envoyez-moi une capture de l'étape en rouge dans l'onglet **Actions** : je corrige.
