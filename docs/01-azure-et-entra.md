@@ -31,7 +31,7 @@ Portail Azure > **Microsoft Entra ID** > **App registrations** (Inscriptions d'a
    - À côté de *Application ID URI*, cliquez **Add** et gardez la valeur proposée `api://<client-id>`. **Save**.
      **À NOTER** : cette valeur → **API_APP_ID_URI**.
    - **Add a scope** : nom `CRM.Access`, *Who can consent* : **Admins and users**, nom d'affichage « Accéder au CRM », description « Permet d'utiliser le CRM au nom de l'utilisateur ». État **Enabled**. **Add scope**.
-4. **App roles** (Rôles d'application) > **Create app role**, six fois :
+4. **App roles** (Rôles d'application) > **Create app role**, sept fois :
 
    | Display name | Allowed member types | Value | Description |
    | --- | --- | --- | --- |
@@ -41,10 +41,13 @@ Portail Azure > **Microsoft Entra ID** > **App registrations** (Inscriptions d'a
    | Lecture CRM | Users/Groups | `CRM.Lecture` | Lecture seule de son équipe |
    | Remontée de fiche | Applications | `CRM.ScreenPop.Read` | Lecture seule pour la remontée de fiche |
    | Journal d'appels | Applications | `CRM.CallLog.ReadWrite` | Lecture et écriture des appels, résumés et transcriptions |
+   | Tickets (serveur MCP) | Applications | `CRM.Ticket.ReadWrite` | Lecture, création et suivi des tickets, commentaires, rappels |
 
 5. **Manifest** : cherchez `"requestedAccessTokenVersion"` (ou `"accessTokenAcceptedVersion"` dans l'ancien éditeur) et mettez la valeur `2`. **Save**.
-6. Exiger l'attribution d'un rôle : Microsoft Entra ID > **Enterprise applications** > `CRM-API` > **Properties** > *Assignment required?* : **Yes**. **Save**.
-7. Attribuer les rôles aux utilisateurs : même écran > **Users and groups** > **Add user/group** > choisissez l'utilisateur et le rôle. Commencez par vous donner **Admin CRM**.
+6. **Token configuration** > **Add groups claim** > cochez **Security groups**, laissez *Group ID* pour le jeton d'accès > **Add**.
+   Cela permet de limiter un utilisateur aux sociétés de son équipe (champ `equipe` d'une société = ID du groupe Entra).
+7. Exiger l'attribution d'un rôle : Microsoft Entra ID > **Enterprise applications** > `CRM-API` > **Properties** > *Assignment required?* : **Yes**. **Save**.
+8. Attribuer les rôles aux utilisateurs : même écran > **Users and groups** > **Add user/group** > choisissez l'utilisateur et le rôle. Commencez par vous donner **Admin CRM**.
 
 > L'app registration **CRM-Web** (interface web) sera créée à l'étape 3, quand l'interface existera.
 
@@ -72,6 +75,19 @@ Portail Azure > **Microsoft Entra ID** > **App registrations** (Inscriptions d'a
 ## E. App registration « CRM-CallLogger » (lecture et écriture des appels)
 
 Même chose que D, avec le nom `CRM-CallLogger` et la permission d'application `CRM.CallLog.ReadWrite`.
+
+## E bis. App registration « CRM-MCP » (votre serveur MCP)
+
+Même chose que D, avec le nom `CRM-MCP` et la permission d'application `CRM.Ticket.ReadWrite`.
+Votre serveur MCP obtient un jeton avec :
+
+```
+POST https://login.microsoftonline.com/<tenant>/oauth2/v2.0/token
+grant_type=client_credentials
+client_id=<client-id de CRM-MCP>
+client_secret=<secret>
+scope=api://<client-id de CRM-API>/.default
+```
 
 ---
 

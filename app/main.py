@@ -1,14 +1,33 @@
-"""Mini CRM de démo : point d'entrée de l'application."""
-from fastapi import Depends, FastAPI, HTTPException
+"""Mini CRM support : point d'entrée de l'application."""
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI
 
 from app.auth import Principal, Roles, get_principal, require_roles
-from app.db import check_database
+from app.db import init_db
+from app.routers import admin, interactions, societes, tickets
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    yield
+
 
 app = FastAPI(
-    title="Mini CRM",
-    version="0.1.0",
-    description="API du mini CRM de démo (Entra ID, Luware Nimbus, Power Automate).",
+    title="Mini CRM support",
+    version="0.2.0",
+    description=(
+        "API du mini CRM de démo : sociétés clientes, contrats, tickets, interactions et rappels. "
+        "Authentification par jeton Microsoft Entra ID."
+    ),
+    lifespan=lifespan,
 )
+
+app.include_router(societes.router)
+app.include_router(tickets.router)
+app.include_router(interactions.router)
+app.include_router(admin.router)
 
 
 @app.get("/health", tags=["Supervision"])
@@ -33,12 +52,3 @@ def me(principal: Principal = Depends(get_principal)) -> dict:
 def ping(principal: Principal = Depends(require_roles(*Roles.ALL))) -> dict:
     """Exige un rôle CRM quel qu'il soit."""
     return {"pong": True, "roles": sorted(principal.roles)}
-
-
-@app.get("/api/admin/health/db", tags=["Supervision"])
-def health_db(_: Principal = Depends(require_roles(Roles.ADMIN))) -> dict:
-    """Réservé aux administrateurs : vérifie la connexion à PostgreSQL."""
-    try:
-        return {"database": check_database()}
-    except Exception as exc:  # noqa: BLE001
-        raise HTTPException(503, f"Base de données injoignable : {exc.__class__.__name__}") from exc

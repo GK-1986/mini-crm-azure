@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Mini CRM",
+    "name": "Mini CRM support",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
     "description": "Tests de l'API du mini CRM. Remplir les variables de la collection (voir docs/02-tester-avec-postman.md)."
   },
@@ -139,6 +139,266 @@
               ]
             }
           }
+        },
+        {
+          "name": "Charger les données de démo (admin)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/donnees-demo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "donnees-demo"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Changer le statut d'un ticket",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticket}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticket}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"statut\": \"en_cours\",\n  \"technicien\": \"Karim (support N2)\",\n  \"commentaire\": \"Prise en charge.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Identifier l'appelant (téléphone)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/societes/recherche?telephone={{telephoneAppelant}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "societes",
+                "recherche"
+              ],
+              "query": [
+                {
+                  "key": "telephone",
+                  "value": "{{telephoneAppelant}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rechercher une société par nom",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/societes?nom=acme",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "societes"
+              ],
+              "query": [
+                {
+                  "key": "nom",
+                  "value": "acme"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Lire les contrats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/societes/{{societeId}}/contrats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "societes",
+                "{{societeId}}",
+                "contrats"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tickets ouverts de la société",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/societes/{{societeId}}/tickets?ouverts=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "societes",
+                "{{societeId}}",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "ouverts",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Créer un ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"societe_id\": {{societeId}},\n  \"telephone_appelant\": \"{{telephoneAppelant}}\",\n  \"solution\": \"Teams\",\n  \"categorie\": \"Panne\",\n  \"description\": \"Plus aucun appel entrant depuis ce matin.\",\n  \"priorite\": \"P2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Lire un ticket (vue client)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticket}}?vue_client=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticket}}"
+              ],
+              "query": [
+                {
+                  "key": "vue_client",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ajouter un commentaire",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticket}}/commentaires",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticket}}",
+                "commentaires"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"texte\": \"Le client confirme que le problème persiste.\",\n  \"visible_client\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Demander un rappel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/interactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "interactions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"societe_id\": {{societeId}},\n  \"canal\": \"telephone\",\n  \"motif\": \"Rappel demandé\",\n  \"date_rappel\": \"2026-12-15T10:00:00+01:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -239,6 +499,102 @@
                 "admin",
                 "health",
                 "db"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Identifier l'appelant (téléphone)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/societes/recherche?telephone={{telephoneAppelant}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "societes",
+                "recherche"
+              ],
+              "query": [
+                {
+                  "key": "telephone",
+                  "value": "{{telephoneAppelant}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rechercher une société par nom",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/societes?nom=acme",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "societes"
+              ],
+              "query": [
+                {
+                  "key": "nom",
+                  "value": "acme"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tickets ouverts de la société",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/societes/{{societeId}}/tickets?ouverts=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "societes",
+                "{{societeId}}",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "ouverts",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Lire un ticket (vue client)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticket}}?vue_client=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticket}}"
+              ],
+              "query": [
+                {
+                  "key": "vue_client",
+                  "value": "true"
+                }
               ]
             }
           }
@@ -345,6 +701,338 @@
               ]
             }
           }
+        },
+        {
+          "name": "Identifier l'appelant (téléphone)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/societes/recherche?telephone={{telephoneAppelant}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "societes",
+                "recherche"
+              ],
+              "query": [
+                {
+                  "key": "telephone",
+                  "value": "{{telephoneAppelant}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Journaliser un appel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/interactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "interactions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"{{telephoneAppelant}}\",\n  \"sens\": \"entrant\",\n  \"debut\": \"2026-12-11T09:00:00+01:00\",\n  \"duree_secondes\": 240,\n  \"motif\": \"Suivi de ticket\",\n  \"resume\": \"Résumé produit par Nimbus\",\n  \"transcription\": \"Bonjour, j'appelle au sujet de mon ticket…\",\n  \"nimbus_session_id\": \"demo-session-1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. MCP (tickets)",
+      "auth": {
+        "type": "oauth2",
+        "oauth2": [
+          {
+            "key": "grant_type",
+            "value": "client_credentials",
+            "type": "string"
+          },
+          {
+            "key": "accessTokenUrl",
+            "value": "https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token",
+            "type": "string"
+          },
+          {
+            "key": "clientId",
+            "value": "{{mcpClientId}}",
+            "type": "string"
+          },
+          {
+            "key": "clientSecret",
+            "value": "{{mcpClientSecret}}",
+            "type": "string"
+          },
+          {
+            "key": "scope",
+            "value": "{{apiAppIdUri}}/.default",
+            "type": "string"
+          },
+          {
+            "key": "client_authentication",
+            "value": "body",
+            "type": "string"
+          },
+          {
+            "key": "tokenName",
+            "value": "CRM MCP",
+            "type": "string"
+          },
+          {
+            "key": "addTokenTo",
+            "value": "header",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Qui suis-je ?",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Identifier l'appelant (téléphone)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/societes/recherche?telephone={{telephoneAppelant}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "societes",
+                "recherche"
+              ],
+              "query": [
+                {
+                  "key": "telephone",
+                  "value": "{{telephoneAppelant}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rechercher une société par nom",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/societes?nom=acme",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "societes"
+              ],
+              "query": [
+                {
+                  "key": "nom",
+                  "value": "acme"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Lire les contrats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/societes/{{societeId}}/contrats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "societes",
+                "{{societeId}}",
+                "contrats"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tickets ouverts de la société",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/societes/{{societeId}}/tickets?ouverts=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "societes",
+                "{{societeId}}",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "ouverts",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Créer un ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"societe_id\": {{societeId}},\n  \"telephone_appelant\": \"{{telephoneAppelant}}\",\n  \"solution\": \"Teams\",\n  \"categorie\": \"Panne\",\n  \"description\": \"Plus aucun appel entrant depuis ce matin.\",\n  \"priorite\": \"P2\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Lire un ticket (vue client)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticket}}?vue_client=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticket}}"
+              ],
+              "query": [
+                {
+                  "key": "vue_client",
+                  "value": "true"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ajouter un commentaire",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/{{ticket}}/commentaires",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "{{ticket}}",
+                "commentaires"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"texte\": \"Le client confirme que le problème persiste.\",\n  \"visible_client\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Demander un rappel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/interactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "interactions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"societe_id\": {{societeId}},\n  \"canal\": \"telephone\",\n  \"motif\": \"Rappel demandé\",\n  \"date_rappel\": \"2026-12-15T10:00:00+01:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     }
@@ -385,6 +1073,26 @@
     {
       "key": "callLoggerClientSecret",
       "value": ""
+    },
+    {
+      "key": "mcpClientId",
+      "value": ""
+    },
+    {
+      "key": "mcpClientSecret",
+      "value": ""
+    },
+    {
+      "key": "telephoneAppelant",
+      "value": "+33639980101"
+    },
+    {
+      "key": "societeId",
+      "value": "1"
+    },
+    {
+      "key": "ticket",
+      "value": "TCK-2026-000001"
     }
   ]
 }

@@ -11,12 +11,16 @@ class Settings(BaseSettings):
     azure_tenant_id: str = ""
     # ID d'application (client) de l'app registration CRM-API
     api_client_id: str = ""
-    # URI d'ID d'application de CRM-API, par exemple api://crm-api
+    # URI d'ID d'application de CRM-API, par exemple api://<client-id>
     api_app_id_uri: str = ""
     # Scope délégué exigé pour les jetons d'utilisateurs
     required_scope: str = "CRM.Access"
 
-    # PostgreSQL
+    # Région par défaut pour interpréter les numéros saisis sans indicatif
+    default_phone_region: str = "FR"
+
+    # Base de données : DATABASE_URL (tests, local) ou variables PG* (Azure)
+    database_url_override: str = ""
     pghost: str = ""
     pgdatabase: str = "crm"
     pguser: str = ""
@@ -41,6 +45,8 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str | None:
+        if self.database_url_override:
+            return self.database_url_override
         if not self.pghost:
             return None
         return (

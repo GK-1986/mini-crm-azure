@@ -1,7 +1,8 @@
-# Mini CRM de démo sur Azure
+# Mini CRM support de démo sur Azure
 
-Mini CRM (entreprises, contacts, opportunités, activités, notes) pour une démonstration
-**Luware Nimbus + Power Automate** : remontée de fiche à l'appel entrant et journalisation des résumés d'appels.
+Mini CRM orienté support (sociétés clientes, contacts autorisés, contrats, tickets, historique, interactions et rappels)
+pour tester la chaîne **Luware Nimbus + serveur MCP + CRM** : un client appelle le centre d'appel pour créer un ticket
+ou connaître l'avancement d'un ticket. Power Automate assure la remontée de fiche et la journalisation des appels.
 
 - **API** : Python / FastAPI, documentation interactive sur `/docs`
 - **Sécurité** : jetons OAuth 2.0 Microsoft Entra ID, rôles et cloisonnement des données
@@ -12,13 +13,14 @@ Mini CRM (entreprises, contacts, opportunités, activités, notes) pour une dém
 
 1. [Préparer Azure, Entra ID et GitHub](docs/01-azure-et-entra.md) (une seule fois)
 2. [Tester l'API avec Postman](docs/02-tester-avec-postman.md)
+3. [API du cas d'usage support](docs/03-api-support.md)
 
 ## Avancement
 
 | Étape | Contenu | État |
 | --- | --- | --- |
-| 1 | Fondations Azure, sécurité, déploiement | en cours |
-| 2 | API CRM (objets, droits, recherche par numéro, journal d'appels) | à venir |
+| 1 | Fondations Azure, sécurité, déploiement | fait (en attente de configuration Azure) |
+| 2 | API support : sociétés, contrats, tickets, interactions, droits | fait |
 | 3 | Interface web | à venir |
 | 4 | Démo Nimbus + Power Automate | à venir |
 
@@ -32,6 +34,7 @@ Mini CRM (entreprises, contacts, opportunités, activités, notes) pour une dém
 | `CRM.Lecture` | utilisateur | lecture de son équipe |
 | `CRM.ScreenPop.Read` | application (CRM-ScreenPop) | lecture seule pour la remontée de fiche |
 | `CRM.CallLog.ReadWrite` | application (CRM-CallLogger) | lecture + journaux d'appel, résumés, transcriptions |
+| `CRM.Ticket.ReadWrite` | application (CRM-MCP) | lecture + tickets, commentaires, interactions, rappels |
 
 ## Développement local
 
