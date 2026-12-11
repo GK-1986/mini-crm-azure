@@ -1,5 +1,6 @@
 """Interface web : pages HTML rendues côté serveur, avec HTMX pour les mises à jour partielles."""
 import re
+import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -329,7 +330,10 @@ def ticket_nouveau(request: Request, societe_id: int | None = None, contact_id: 
 @router.post("/tickets")
 def ticket_creer(request: Request, societe_id: int = Form(...), contact_id: str = Form(""), solution: str = Form(...),
                  categorie: str = Form(...), description: str = Form(...), priorite: str = Form("P3"),
-                 technicien: str = Form(""), db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+                 technicien: str = Form(""), technicien_autre: str = Form(""), db: Session = Depends(get_db),
+                 user: WebUser = Depends(get_web_user)):
+    if technicien == "__autre__":
+        technicien = technicien_autre
     try:
         data = s.TicketIn(societe_id=societe_id, contact_id=int(contact_id) if contact_id else None, solution=solution,
                           categorie=categorie, description=description, priorite=priorite, canal="humain",
@@ -358,11 +362,13 @@ def ticket_commenter(request: Request, ref: str, texte: str = Form(...), visible
 
 
 @router.post("/tickets/{ref}/modifier")
-def ticket_modifier(ref: str, statut: str = Form(...), technicien: str = Form(""), commentaire: str = Form(""),
-                    db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+def ticket_modifier(ref: str, statut: str = Form(...), technicien: str = Form(""), technicien_autre: str = Form(""),
+                    commentaire: str = Form(""), db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
     p = _ecrivain(user, Roles.TICKET_WRITERS)
     t = api_tickets.charger_ticket(db, ref, p)
-    data = s.TicketPatch(statut=statut, technicien=technicien or None, commentaire=commentaire or None)
+    if technicien == "__autre__":
+        technicien = technicien_autre
+    data = s.TicketPatch(statut=statut, technicien=technicien, commentaire=commentaire or None)
     api_tickets.modifier_ticket(ref, data, db, p)
     return RedirectResponse(f"/app/tickets/{t.numero}", status_code=303)
 
@@ -388,3 +394,29 @@ def utilisateurs(request: Request, db: Session = Depends(get_db), user: WebUser 
     portail = "https://entra.microsoft.com/#view/Microsoft_AAD_IAM/StartboardApplicationsMenuBlade/~/AppAppsPreview"
     return page(request, "utilisateurs.html", user, utilisateurs=liste, portail=portail,
                 api_client_id=settings.api_client_id)
+
+
+@router.post("/utilisateurs/ingenieurs")
+def ajouter_ingenieur(nom: str = Form(...), email: str = Form(""), db: Session = Depends(get_db),
+                      user: WebUser = Depends(get_web_user)):
+    """Ajoute un ingénieur à la liste des techniciens avant sa première connexion."""
+    if Roles.ADMIN not in user.principal.roles:
+        raise HTTPException(403, "Réservé aux administrateurs")
+    nom = nom.strip()
+    if nom and not db.scalars(select(m.Utilisateur).where(m.Utilisateur.nom == nom)).first():
+        db.add(m.Utilisateur(object_id=f"manuel-{secrets.token_hex(8)}", nom=nom, email=email.strip() or None,
+                             roles=[Roles.SUPPORT], groupes=[]))
+        db.commit()
+    return RedirectResponse("/app/utilisateurs", status_code=303)
+
+
+@router.post("/utilisateurs/{object_id}/retirer")
+def retirer_ingenieur(object_id: str, db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+    """Retire de la liste un ingénieur ajouté à la main (pas encore connecté)."""
+    if Roles.ADMIN not in user.principal.roles:
+        raise HTTPException(403, "Réservé aux administrateurs")
+    u = db.get(m.Utilisateur, object_id)
+    if u is not None and object_id.startswith("manuel-"):
+        db.delete(u)
+        db.commit()
+    return RedirectResponse("/app/utilisateurs", status_code=303)

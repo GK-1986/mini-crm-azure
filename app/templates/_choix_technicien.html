@@ -1,0 +1,8 @@
+{% set actuel = actuel or "" %}
+<select name="technicien" onchange="this.nextElementSibling.hidden = this.value !== '__autre__'">
+  <option value="" {{ 'selected' if not actuel }}>Non assigné</option>
+  {% for t in techniciens %}<option value="{{ t }}" {{ 'selected' if t == actuel }}>{{ t }}</option>{% endfor %}
+  {% if actuel and actuel not in techniciens %}<option value="{{ actuel }}" selected>{{ actuel }}</option>{% endif %}
+  <option value="__autre__">Autre (saisir un nom)…</option>
+</select>
+<input name="technicien_autre" placeholder="Nom du technicien" hidden>

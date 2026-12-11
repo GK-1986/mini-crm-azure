@@ -33,4 +33,8 @@ Dès sa première connexion, elle apparaît dans l'onglet **Utilisateurs** et da
 
 - **Tickets > Mes tickets** : les tickets assignés à l'ingénieur connecté.
 - Sur un ticket : **Prendre en charge** l'assigne à soi et le passe « En cours ».
-- Le champ **Technicien assigné** propose les ingénieurs support, managers et admins déjà connectés (on peut aussi taper un nom).
+- Le champ **Technicien assigné** est une liste : ingénieurs support, managers et admins connus du CRM,
+  « Non assigné » pour retirer l'affectation, et « Autre » pour saisir un nom libre.
+- Un admin peut ajouter un ingénieur à cette liste **avant sa première connexion** : onglet **Utilisateurs** >
+  « Ajouter un ingénieur à la liste des techniciens » (utilisez le nom affiché dans Entra ; à sa première connexion,
+  la ligne est remplacée par son compte).

@@ -14,6 +14,16 @@ au CRM, avec les rôles et équipes lus dans leur jeton lors de leur dernière v
     <li>La personne se déconnecte et se reconnecte au CRM pour que le changement soit pris en compte.</li>
   </ol>
 </details>
+<article>
+  <header><strong>Ajouter un ingénieur à la liste des techniciens</strong></header>
+  <p><small>Pour pouvoir lui affecter des tickets avant sa première connexion. Utilisez exactement le nom affiché dans Entra :
+  à sa première connexion, cette ligne sera remplacée par son compte.</small></p>
+  <form method="post" action="/app/utilisateurs/ingenieurs" class="grid">
+    <input name="nom" placeholder="Nom affiché (ex. Léo Martin)" required>
+    <input name="email" type="email" placeholder="E-mail (facultatif)">
+    <button type="submit">Ajouter</button>
+  </form>
+</article>
 <table class="striped">
   <thead><tr><th>Nom</th><th>Identifiant</th><th>Rôles</th><th>Équipes (ID de groupe)</th><th>Dernière connexion</th></tr></thead>
   <tbody>
@@ -23,7 +33,9 @@ au CRM, avec les rôles et équipes lus dans leur jeton lors de leur dernière v
       <td>{{ u.email or u.object_id }}</td>
       <td>{% for r in u.roles %}<span class="badge">{{ r.replace("CRM.", "") }}</span> {% endfor %}</td>
       <td><small>{{ u.groupes|join(", ") or "—" }}</small></td>
-      <td>{{ u.derniere_connexion|date_fr }}</td>
+      <td>{% if u.object_id.startswith("manuel-") %}<em>pas encore connecté</em>
+        <form method="post" action="/app/utilisateurs/{{ u.object_id }}/retirer" style="display:inline"><button class="outline secondary" style="padding:.1rem .5rem">Retirer</button></form>
+        {% else %}{{ u.derniere_connexion|date_fr }}{% endif %}</td>
     </tr>
   {% else %}
     <tr><td colspan="5">Personne ne s'est encore connecté.</td></tr>

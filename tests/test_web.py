@@ -249,3 +249,25 @@ def test_support_ne_gere_pas_les_contacts(demo):
         assert demo.get(f"/app/societes/{sid}/contacts/nouveau").status_code == 403
     finally:
         app.dependency_overrides.pop(get_web_user, None)
+
+
+def test_reaffecter_et_desassigner(web):
+    web.post("/app/utilisateurs/ingenieurs", data={"nom": "Sam Ingé"})
+    assert "pas encore connecté" in web.get("/app/utilisateurs").text
+    page = web.get("/app/tickets/TCK-2026-000001")
+    numero = "TCK-2026-000001"
+    if page.status_code != 200:  # numéro dépendant de l'année de création
+        numero = web.get("/app/tickets").text.split('href="/app/tickets/TCK-')[1].split('"')[0]
+        numero = f"TCK-{numero}"
+        page = web.get(f"/app/tickets/{numero}")
+    assert '<option value="Sam Ingé"' in page.text and "Non assigné" in page.text
+    r = web.post(f"/app/tickets/{numero}/modifier", data={"statut": "en_cours", "technicien": "Sam Ingé"})
+    assert "Assigné à Sam Ingé" in r.text
+    r = web.post(f"/app/tickets/{numero}/modifier",
+                 data={"statut": "en_cours", "technicien": "__autre__", "technicien_autre": "Prestataire X"})
+    assert "Assigné à Prestataire X" in r.text
+    r = web.post(f"/app/tickets/{numero}/modifier", data={"statut": "en_cours", "technicien": ""})
+    assert "Ticket désassigné" in r.text and "Technicien : non assigné" in r.text
+    uid = web.get("/app/utilisateurs").text.split('/app/utilisateurs/manuel-')[1].split("/")[0]
+    web.post(f"/app/utilisateurs/manuel-{uid}/retirer")
+    assert "Sam Ingé" not in web.get("/app/utilisateurs").text

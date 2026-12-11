@@ -133,10 +133,12 @@ def modifier_ticket(ref: str, data: s.TicketPatch, db: Session = Depends(get_db)
             m.TicketEvenement(auteur=qui, type="commentaire", texte=f"Priorité passée à {data.priorite}",
                               visible_client=False)
         )
-    if data.technicien is not None and data.technicien != ticket.technicien:
-        ticket.technicien = data.technicien
+    nouveau_tech = (data.technicien or "").strip() or None if data.technicien is not None else ticket.technicien
+    if nouveau_tech != ticket.technicien:
+        ticket.technicien = nouveau_tech
         ticket.historique.append(
-            m.TicketEvenement(auteur=qui, type="commentaire", texte=f"Assigné à {data.technicien}",
+            m.TicketEvenement(auteur=qui, type="commentaire",
+                              texte=f"Assigné à {nouveau_tech}" if nouveau_tech else "Ticket désassigné",
                               visible_client=False)
         )
     ticket.maj_le = m.maintenant()

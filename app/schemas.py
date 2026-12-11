@@ -155,7 +155,7 @@ class TicketIn(BaseModel):
 class TicketPatch(BaseModel):
     statut: StatutTicket | None = None
     priorite: Priorite | None = None
-    technicien: str | None = None
+    technicien: str | None = Field(None, description="Nom du technicien ; chaîne vide pour désassigner")
     commentaire: str | None = Field(None, description="Texte ajouté à l'historique avec le changement")
     visible_client: bool = True
 

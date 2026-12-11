@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 import msal
 from fastapi import Depends, HTTPException, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import models as m
@@ -107,6 +108,11 @@ def enregistrer_utilisateur(db: Session, p: Principal) -> None:
     maintenant = m.maintenant()
     roles, groupes = sorted(p.roles), sorted(p.groups)
     if u is None:
+        # Un ingénieur ajouté à la main par un admin est remplacé par son vrai compte à sa première connexion
+        manuel = db.scalars(select(m.Utilisateur).where(m.Utilisateur.nom == p.name,
+                                                         m.Utilisateur.object_id.startswith("manuel-"))).first()
+        if manuel is not None:
+            db.delete(manuel)
         u = m.Utilisateur(object_id=p.object_id, nom=p.name, premiere_connexion=maintenant)
         db.add(u)
     else:
