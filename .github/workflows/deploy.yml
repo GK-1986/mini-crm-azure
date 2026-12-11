@@ -43,6 +43,8 @@ jobs:
           HAS_TENANT: ${{ secrets.AZURE_TENANT_ID != '' }}
           HAS_SUB: ${{ secrets.AZURE_SUBSCRIPTION_ID != '' }}
           HAS_PG: ${{ secrets.PG_ADMIN_PASSWORD != '' }}
+          WEB_CLIENT_ID: ${{ vars.WEB_CLIENT_ID }}
+          HAS_WEB_SECRET: ${{ secrets.WEB_CLIENT_SECRET != '' }}
         run: |
           missing=""
           [ -n "$RG" ] || missing="$missing AZURE_RESOURCE_GROUP"
@@ -52,6 +54,9 @@ jobs:
           [ "$HAS_TENANT" = true ] || missing="$missing AZURE_TENANT_ID"
           [ "$HAS_SUB" = true ] || missing="$missing AZURE_SUBSCRIPTION_ID"
           [ "$HAS_PG" = true ] || missing="$missing PG_ADMIN_PASSWORD"
+          if [ -n "$WEB_CLIENT_ID" ] && [ "$HAS_WEB_SECRET" != true ]; then
+            missing="$missing WEB_CLIENT_SECRET(secret)"
+          fi
           if [ -n "$missing" ]; then
             echo "::error::Valeurs manquantes dans l'environnement GitHub 'production' :$missing (voir docs/01-azure-et-entra.md, section G)"
             exit 1
