@@ -55,7 +55,8 @@ Portail Azure > **Microsoft Entra ID** > **App registrations** (Inscriptions d'a
    ```
 
    Dans l'ancien éditeur de manifeste (format AAD Graph), la même propriété s'appelle `accessTokenAcceptedVersion` et se trouve au premier niveau.
-6. **Token configuration** > **Add groups claim** > cochez **Security groups**, laissez *Group ID* pour le jeton d'accès > **Add**.
+6. **Token configuration** : cliquez sur le bouton **+ Add groups claim** (et non sur *Add optional claim*, inutile ici).
+   Dans le panneau : cochez **Security groups**. Dans les sections *ID*, *Access* et *SAML*, laissez **Group ID** sélectionné. **Add**.
    Cela permet de limiter un utilisateur aux sociétés de son équipe (champ `equipe` d'une société = ID du groupe Entra).
 7. Exiger l'attribution d'un rôle : Microsoft Entra ID > **Enterprise applications** > `CRM-API` > **Properties** > *Assignment required?* : **Yes**. **Save**.
 8. Attribuer les rôles aux utilisateurs : même écran > **Users and groups** > **Add user/group** > choisissez l'utilisateur et le rôle. Commencez par vous donner **Admin CRM**.
