@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block contenu %}
+<h2>{{ "Modifier le contrat " ~ contrat.reference if contrat else "Nouveau contrat" }} · {{ societe.nom }}</h2>
+{% if erreur %}<article><strong>Enregistrement impossible :</strong> {{ erreur }}</article>{% endif %}
+<form method="post">
+  <div class="grid">
+    <label>Référence <input name="reference" required value="{{ valeurs.reference or '' }}" placeholder="CT-ACME-2027"></label>
+    <label>Niveau de service <input name="niveau_service" required value="{{ valeurs.niveau_service or '' }}" placeholder="Gold, Silver, Standard…"></label>
+    <label>Statut
+      <select name="statut">
+        {% for v, l in [("actif", "Actif"), ("suspendu", "Suspendu"), ("expire", "Expiré")] %}
+          <option value="{{ v }}" {{ 'selected' if valeurs.statut == v }}>{{ l }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </div>
+  <fieldset>
+    <legend>Produits couverts</legend>
+    {% for prod in catalogue %}
+      <label><input type="checkbox" name="solutions" value="{{ prod }}" {{ 'checked' if prod in (valeurs.solutions or []) }}> {{ prod }}</label>
+    {% endfor %}
+  </fieldset>
+  <label>Ajouter de nouveaux produits au catalogue
+    <input name="nouveaux_produits" value="{{ valeurs.nouveaux_produits or '' }}" placeholder="Ex. : Genesys, Ringover">
+    <small>Séparez-les par des virgules. Ils sont ajoutés au catalogue et cochés sur ce contrat.</small>
+  </label>
+  <fieldset>
+    <legend>Délais de résolution (heures)</legend>
+    <div class="grid">
+      {% for i in range(1, 5) %}
+        <label>P{{ i }} <input type="number" min="1" name="delai_p{{ i }}_heures" required value="{{ valeurs['delai_p' ~ i ~ '_heures'] }}"></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <div class="grid">
+    <label>Début <input type="date" name="date_debut" value="{{ valeurs.date_debut or '' }}"></label>
+    <label>Fin <input type="date" name="date_fin" value="{{ valeurs.date_fin or '' }}"></label>
+  </div>
+  <button type="submit">Enregistrer</button>
+  <a href="/app/societes/{{ societe.id }}">Annuler</a>
+</form>
+{% endblock %}

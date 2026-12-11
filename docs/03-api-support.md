@@ -64,6 +64,9 @@ La documentation interactive complète est sur `https://<crm>/docs`.
 | POST | `/api/interactions/{id}/rappel-fait` | les précédents + CallLog.ReadWrite |
 | POST | `/api/societes`, `/api/societes/{id}/contacts`, `/api/societes/{id}/contrats` | Admin, Manager |
 | PATCH | `/api/societes/{id}` (nom, numéros), `/api/contacts/{id}` (champs, numéros, autorisé) | Admin, Manager |
+| PATCH | `/api/contrats/{id}` (produits, niveau, délais P1–P4, statut, dates ; seuls les champs envoyés changent) | Admin, Manager |
+| GET | `/api/produits` (catalogue des produits que peut couvrir un contrat) | tous |
+| POST | `/api/produits` `{"nom": "Genesys"}` (ajout au catalogue) | Admin, Manager |
 | POST | `/api/admin/donnees-demo?reinitialiser=false` | Admin |
 
 ## Données de démo

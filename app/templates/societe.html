@@ -31,8 +31,10 @@
         {{ ct.solutions|join(", ") }}<br>
         <small>Délais : P1 {{ ct.delai_p1_heures }} h · P2 {{ ct.delai_p2_heures }} h · P3 {{ ct.delai_p3_heures }} h · P4 {{ ct.delai_p4_heures }} h<br>
         Du {{ ct.date_debut|date_fr(False) }} au {{ ct.date_fin|date_fr(False) }}</small>
+        {% if peut_gerer %}<br><a href="/app/contrats/{{ ct.id }}/modifier">Modifier le contrat</a>{% endif %}
       </p>
     {% else %}<p>Aucun contrat.</p>{% endfor %}
+    {% if peut_gerer %}<a href="/app/societes/{{ societe.id }}/contrats/nouveau" role="button" class="secondary">Ajouter un contrat</a>{% endif %}
   </article>
 </div>
 

@@ -177,3 +177,15 @@ class Utilisateur(Base):
     groupes: Mapped[list[str]] = mapped_column(JSON, default=list)
     premiere_connexion: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
     derniere_connexion: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+
+PRODUITS_PAR_DEFAUT = ("Teams", "Zoom", "Webex", "Alcatel", "Contact Center")
+
+
+class Produit(Base):
+    """Catalogue des solutions qu'un contrat peut couvrir."""
+
+    __tablename__ = "produits"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nom: Mapped[str] = mapped_column(String(100), unique=True)

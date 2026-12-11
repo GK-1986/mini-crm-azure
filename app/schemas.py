@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 Priorite = Literal["P1", "P2", "P3", "P4"]
 StatutTicket = Literal["nouveau", "en_cours", "en_attente_client", "resolu", "clos"]
 Canal = Literal["ia", "humain", "portail"]
-Solution = Literal["Teams", "Zoom", "Webex", "Alcatel", "Contact Center"]
+Solution = str  # nom d'un produit du catalogue (GET /api/produits)
 StatutContrat = Literal["actif", "suspendu", "expire"]
 CanalInteraction = Literal["telephone", "email", "portail", "chat", "autre"]
 
@@ -97,6 +97,28 @@ class ContratIn(BaseModel):
     statut: StatutContrat = "actif"
     date_debut: datetime | None = None
     date_fin: datetime | None = None
+
+
+class ContratPatch(BaseModel):
+    reference: str | None = None
+    solutions: list[Solution] | None = None
+    niveau_service: str | None = None
+    delai_p1_heures: int | None = None
+    delai_p2_heures: int | None = None
+    delai_p3_heures: int | None = None
+    delai_p4_heures: int | None = None
+    statut: StatutContrat | None = None
+    date_debut: datetime | None = None
+    date_fin: datetime | None = None
+
+
+class ProduitIn(BaseModel):
+    nom: str = Field(min_length=1, max_length=100)
+
+
+class ProduitOut(Lecture):
+    id: int
+    nom: str
 
 
 class ContratOut(ContratIn, Lecture):

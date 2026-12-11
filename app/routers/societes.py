@@ -143,11 +143,28 @@ def lire_contrats(societe_id: int, db: Session = Depends(get_db), p: Principal =
     return list(db.scalars(select(m.Contrat).where(m.Contrat.societe_id == societe_id).order_by(m.Contrat.id)))
 
 
+def catalogue(db: Session) -> list[str]:
+    """Noms des produits du catalogue (créé avec les produits par défaut s'il est vide)."""
+    noms = list(db.scalars(select(m.Produit.nom).order_by(m.Produit.nom)))
+    if not noms:
+        db.add_all(m.Produit(nom=n) for n in m.PRODUITS_PAR_DEFAUT)
+        db.commit()
+        noms = sorted(m.PRODUITS_PAR_DEFAUT)
+    return noms
+
+
+def verifier_solutions(db: Session, solutions: list[str]) -> None:
+    inconnus = [x for x in solutions if x not in catalogue(db)]
+    if inconnus:
+        raise HTTPException(422, f"Produit(s) absent(s) du catalogue : {', '.join(inconnus)}")
+
+
 @router.post("/{societe_id}/contrats", response_model=s.ContratOut, status_code=201, summary="Ajouter un contrat")
 def creer_contrat(
     societe_id: int, data: s.ContratIn, db: Session = Depends(get_db), p: Principal = Depends(gestionnaire)
 ):
     societe_visible(db, societe_id, p)
+    verifier_solutions(db, data.solutions)
     contrat = m.Contrat(societe_id=societe_id, **data.model_dump())
     db.add(contrat)
     db.commit()
@@ -208,3 +225,45 @@ def modifier_contact(
     db.commit()
     db.refresh(contact)
     return contact
+
+
+contrats_router = APIRouter(prefix="/api/contrats", tags=["Contrats et produits"])
+
+
+@contrats_router.patch("/{contrat_id}", response_model=s.ContratOut, summary="Modifier un contrat")
+def modifier_contrat(
+    contrat_id: int, data: s.ContratPatch, db: Session = Depends(get_db), p: Principal = Depends(gestionnaire)
+):
+    contrat = db.get(m.Contrat, contrat_id)
+    if contrat is None:
+        raise HTTPException(404, "Contrat introuvable")
+    societe_visible(db, contrat.societe_id, p)
+    if data.solutions is not None:
+        verifier_solutions(db, data.solutions)
+    for champ, valeur in data.model_dump(exclude_unset=True).items():
+        setattr(contrat, champ, valeur)
+    db.commit()
+    db.refresh(contrat)
+    return contrat
+
+
+produits_router = APIRouter(prefix="/api/produits", tags=["Contrats et produits"])
+
+
+@produits_router.get("", response_model=list[s.ProduitOut], summary="Catalogue des produits")
+def lister_produits(db: Session = Depends(get_db), _: Principal = Depends(lecteur)):
+    catalogue(db)
+    return list(db.scalars(select(m.Produit).order_by(m.Produit.nom)))
+
+
+@produits_router.post("", response_model=s.ProduitOut, status_code=201, summary="Ajouter un produit au catalogue")
+def ajouter_produit(data: s.ProduitIn, db: Session = Depends(get_db), _: Principal = Depends(gestionnaire)):
+    nom = data.nom.strip()
+    existant = db.scalars(select(m.Produit).where(m.Produit.nom.ilike(nom))).first()
+    if existant:
+        return existant
+    catalogue(db)
+    produit = m.Produit(nom=nom)
+    db.add(produit)
+    db.commit()
+    return produit

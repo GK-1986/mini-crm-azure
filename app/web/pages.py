@@ -28,7 +28,6 @@ templates = Jinja2Templates(directory=Path(__file__).resolve().parent.parent / "
 PARIS = ZoneInfo("Europe/Paris")
 
 STATUTS = api_tickets.LIBELLES_STATUT
-SOLUTIONS = ["Teams", "Zoom", "Webex", "Alcatel", "Contact Center"]
 
 
 def date_fr(value: datetime | None, avec_heure: bool = True) -> str:
@@ -47,13 +46,19 @@ def en_retard(ticket) -> bool:
 
 
 templates.env.filters["date_fr"] = date_fr
-templates.env.globals.update(STATUTS=STATUTS, SOLUTIONS=SOLUTIONS, en_retard=en_retard)
+templates.env.globals.update(STATUTS=STATUTS, en_retard=en_retard)
 
 
 def techniciens(db: Session) -> list[str]:
     """Ingénieurs support (et managers, admins) déjà connectés au CRM, pour le choix du technicien."""
     noms = {u.nom for u in db.scalars(select(m.Utilisateur)) if set(u.roles) & Roles.ASSIGNABLE}
     return sorted(noms, key=str.lower)
+
+
+def produits_societe(db: Session, soc: m.Societe) -> list[str]:
+    """Produits couverts par les contrats actifs de la société (sinon tout le catalogue)."""
+    noms = sorted({x for c in soc.contrats if c.statut == "actif" for x in c.solutions}, key=str.lower)
+    return noms or api_societes.catalogue(db)
 
 
 def page(request: Request, name: str, user: WebUser | None, **ctx) -> HTMLResponse:
@@ -262,6 +267,104 @@ def contact_enregistrer(request: Request, contact_id: int, prenom: str = Form(..
     return RedirectResponse(f"/app/societes/{contact.societe_id}", status_code=303)
 
 
+# ---------- Contrats ----------
+
+def _date_form(texte: str) -> datetime | None:
+    texte = texte.strip()
+    return datetime.strptime(texte, "%Y-%m-%d").replace(tzinfo=timezone.utc) if texte else None
+
+
+def _valeurs_contrat(ct: m.Contrat | None) -> dict:
+    if ct is None:
+        return {"solutions": [], "niveau_service": "Standard", "delai_p1_heures": 4, "delai_p2_heures": 8,
+                "delai_p3_heures": 24, "delai_p4_heures": 72, "statut": "actif"}
+    v = {c: getattr(ct, c) for c in ("reference", "solutions", "niveau_service", "delai_p1_heures", "delai_p2_heures",
+                                     "delai_p3_heures", "delai_p4_heures", "statut")}
+    v["date_debut"] = ct.date_debut.strftime("%Y-%m-%d") if ct.date_debut else ""
+    v["date_fin"] = ct.date_fin.strftime("%Y-%m-%d") if ct.date_fin else ""
+    return v
+
+
+def _contrat_depuis_form(db: Session, form) -> dict:
+    """Lit le formulaire de contrat ; ajoute au catalogue les nouveaux produits saisis."""
+    solutions = [x for x in form.getlist("solutions") if x]
+    for nom in re.split(r"[,;\n]", form.get("nouveaux_produits", "")):
+        nom = nom.strip()
+        if nom:
+            produit = api_societes.ajouter_produit(s.ProduitIn(nom=nom), db)
+            if produit.nom not in solutions:
+                solutions.append(produit.nom)
+    if not solutions:
+        raise HTTPException(422, "Cochez au moins un produit")
+    return {
+        "reference": form.get("reference", "").strip(),
+        "solutions": solutions,
+        "niveau_service": form.get("niveau_service", "").strip(),
+        **{f"delai_p{i}_heures": int(form.get(f"delai_p{i}_heures") or 0) for i in range(1, 5)},
+        "statut": form.get("statut", "actif"),
+        "date_debut": _date_form(form.get("date_debut", "")),
+        "date_fin": _date_form(form.get("date_fin", "")),
+    }
+
+
+def _form_contrat(request, user, db, soc, contrat, valeurs, erreur=None):
+    return page(request, "contrat_form.html", user, societe=soc, contrat=contrat, valeurs=valeurs, erreur=erreur,
+                catalogue=api_societes.catalogue(db))
+
+
+@router.get("/societes/{societe_id}/contrats/nouveau", response_class=HTMLResponse)
+def contrat_nouveau(request: Request, societe_id: int, db: Session = Depends(get_db),
+                    user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.REFERENTIAL_WRITERS)
+    return _form_contrat(request, user, db, societe_visible(db, societe_id, p), None, _valeurs_contrat(None))
+
+
+@router.post("/societes/{societe_id}/contrats/nouveau")
+async def contrat_creer(request: Request, societe_id: int, db: Session = Depends(get_db),
+                        user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.REFERENTIAL_WRITERS)
+    form = await request.form()
+    try:
+        data = s.ContratIn(**_contrat_depuis_form(db, form))
+        api_societes.creer_contrat(societe_id, data, db, p)
+    except (HTTPException, ValueError) as exc:
+        db.rollback()
+        valeurs = {**form, "solutions": form.getlist("solutions")}
+        return _form_contrat(request, user, db, societe_visible(db, societe_id, p), None, valeurs,
+                             getattr(exc, "detail", str(exc)))
+    return RedirectResponse(f"/app/societes/{societe_id}", status_code=303)
+
+
+@router.get("/contrats/{contrat_id}/modifier", response_class=HTMLResponse)
+def contrat_edition(request: Request, contrat_id: int, db: Session = Depends(get_db),
+                    user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.REFERENTIAL_WRITERS)
+    contrat = db.get(m.Contrat, contrat_id)
+    if contrat is None:
+        raise HTTPException(404, "Contrat introuvable")
+    soc = societe_visible(db, contrat.societe_id, p)
+    return _form_contrat(request, user, db, soc, contrat, _valeurs_contrat(contrat))
+
+
+@router.post("/contrats/{contrat_id}/modifier")
+async def contrat_enregistrer(request: Request, contrat_id: int, db: Session = Depends(get_db),
+                              user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.REFERENTIAL_WRITERS)
+    contrat = db.get(m.Contrat, contrat_id)
+    if contrat is None:
+        raise HTTPException(404, "Contrat introuvable")
+    soc = societe_visible(db, contrat.societe_id, p)
+    form = await request.form()
+    try:
+        data = s.ContratPatch(**_contrat_depuis_form(db, form))
+        api_societes.modifier_contrat(contrat_id, data, db, p)
+    except (HTTPException, ValueError) as exc:
+        db.rollback()
+        valeurs = {**form, "solutions": form.getlist("solutions")}
+        return _form_contrat(request, user, db, soc, contrat, valeurs, getattr(exc, "detail", str(exc)))
+    return RedirectResponse(f"/app/societes/{soc.id}", status_code=303)
+
+
 @router.get("/societes/{societe_id}", response_class=HTMLResponse)
 def societe(request: Request, societe_id: int, contact: int | None = None, db: Session = Depends(get_db),
             user: WebUser = Depends(get_web_user)):
@@ -324,7 +427,7 @@ def ticket_nouveau(request: Request, societe_id: int | None = None, contact_id: 
         return page(request, "ticket_choix_societe.html", user, societes=societes)
     soc = societe_visible(db, societe_id, user.principal)
     return page(request, "ticket_nouveau.html", user, societe=soc, contact_id=contact_id, erreur=None,
-                techniciens=techniciens(db))
+                techniciens=techniciens(db), produits=produits_societe(db, soc))
 
 
 @router.post("/tickets")
@@ -342,7 +445,8 @@ def ticket_creer(request: Request, societe_id: int = Form(...), contact_id: str 
     except (HTTPException, ValueError) as exc:
         soc = societe_visible(db, societe_id, user.principal)
         return page(request, "ticket_nouveau.html", user, societe=soc, contact_id=contact_id,
-                    erreur=getattr(exc, "detail", str(exc)), techniciens=techniciens(db))
+                    erreur=getattr(exc, "detail", str(exc)), techniciens=techniciens(db),
+                    produits=produits_societe(db, soc))
     return RedirectResponse(f"/app/tickets/{ticket.numero}", status_code=303)
 
 

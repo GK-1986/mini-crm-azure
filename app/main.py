@@ -31,6 +31,8 @@ app = FastAPI(
 
 app.include_router(societes.router)
 app.include_router(societes.contacts_router)
+app.include_router(societes.contrats_router)
+app.include_router(societes.produits_router)
 app.include_router(tickets.router)
 app.include_router(interactions.router)
 app.include_router(admin.router)

@@ -271,3 +271,38 @@ def test_reaffecter_et_desassigner(web):
     uid = web.get("/app/utilisateurs").text.split('/app/utilisateurs/manuel-')[1].split("/")[0]
     web.post(f"/app/utilisateurs/manuel-{uid}/retirer")
     assert "Sam Ingé" not in web.get("/app/utilisateurs").text
+
+
+def test_ajouter_et_modifier_un_contrat(web):
+    sid = web.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    fiche = web.get(f"/app/societes/{sid}").text
+    assert "Ajouter un contrat" in fiche and "Modifier le contrat" in fiche
+    form = web.get(f"/app/societes/{sid}/contrats/nouveau").text
+    assert 'value="Contact Center"' in form
+    r = web.post(f"/app/societes/{sid}/contrats/nouveau", data={
+        "reference": "CT-NEW", "niveau_service": "Silver", "statut": "actif", "solutions": ["Zoom"],
+        "nouveaux_produits": "Ringover, Genesys", "delai_p1_heures": "3", "delai_p2_heures": "6",
+        "delai_p3_heures": "12", "delai_p4_heures": "48", "date_debut": "2027-01-01", "date_fin": "2027-12-31"})
+    assert "CT-NEW" in r.text and "Zoom, Ringover, Genesys" in r.text and "P1 3 h" in r.text
+    assert "31/12/2027" in r.text or "01/01/2028" in r.text
+    cid = r.text.split('href="/app/contrats/')[-1].split("/")[0]
+    form = web.get(f"/app/contrats/{cid}/modifier").text
+    assert 'value="Genesys" checked' in form and 'value="2027-01-01"' in form
+    r = web.post(f"/app/contrats/{cid}/modifier", data={
+        "reference": "CT-NEW", "niveau_service": "Gold", "statut": "suspendu", "solutions": ["Teams"],
+        "delai_p1_heures": "2", "delai_p2_heures": "4", "delai_p3_heures": "8", "delai_p4_heures": "24"})
+    assert "Gold" in r.text and "suspendu" in r.text and "P1 2 h" in r.text
+    r = web.post(f"/app/contrats/{cid}/modifier", data={
+        "reference": "CT-NEW", "niveau_service": "Gold", "statut": "actif",
+        "delai_p1_heures": "2", "delai_p2_heures": "4", "delai_p3_heures": "8", "delai_p4_heures": "24"})
+    assert "Cochez au moins un produit" in r.text
+
+
+def test_support_ne_modifie_pas_les_contrats(demo):
+    connecte("CRM.Support")
+    try:
+        sid = demo.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+        assert "Ajouter un contrat" not in demo.get(f"/app/societes/{sid}").text
+        assert demo.get(f"/app/societes/{sid}/contrats/nouveau").status_code == 403
+    finally:
+        app.dependency_overrides.pop(get_web_user, None)

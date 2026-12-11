@@ -193,3 +193,21 @@ def test_modifier_contact_et_societe(demo):
     assert r.json()["nom"] == "Acme Industries SA"
     assert r.json()["telephones"] == [{"numero": "+33199000101", "libelle": "Support"}]
     assert demo.patch(f"/api/contacts/{c['id']}", headers=MCP, json={"nom": "x"}).status_code == 403
+
+
+def test_modifier_contrat_et_catalogue_produits(demo):
+    assert {"Teams", "Zoom", "Webex", "Alcatel", "Contact Center"} <= {
+        p["nom"] for p in demo.get("/api/produits", headers=MCP).json()}
+    assert demo.post("/api/produits", json={"nom": "Genesys"}, headers=MCP).status_code == 403
+    assert demo.post("/api/produits", json={"nom": "Genesys"}, headers=ADMIN).status_code == 201
+    assert demo.post("/api/produits", json={"nom": "genesys"}, headers=ADMIN).json()["nom"] == "Genesys"
+    sid = demo.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    ct = demo.get(f"/api/societes/{sid}/contrats", headers=ADMIN).json()[0]
+    r = demo.patch(f"/api/contrats/{ct['id']}", json={"solutions": ["Teams", "Inconnu"]}, headers=ADMIN)
+    assert r.status_code == 422
+    r = demo.patch(f"/api/contrats/{ct['id']}", json={"solutions": ["Teams", "Genesys"], "delai_p1_heures": 2},
+                   headers=ADMIN)
+    assert r.status_code == 200
+    assert r.json()["solutions"] == ["Teams", "Genesys"] and r.json()["delai_p1_heures"] == 2
+    assert r.json()["niveau_service"] == ct["niveau_service"]
+    assert demo.patch(f"/api/contrats/{ct['id']}", json={"statut": "suspendu"}, headers=MCP).status_code == 403

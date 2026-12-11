@@ -11,7 +11,7 @@
     </select>
   </label>
   <div class="grid">
-    <label>Solution <select name="solution">{% for so in SOLUTIONS %}<option>{{ so }}</option>{% endfor %}</select></label>
+    <label>Solution <select name="solution">{% for so in produits %}<option>{{ so }}</option>{% endfor %}</select></label>
     <label>Catégorie <select name="categorie"><option>Panne</option><option>Demande</option><option>Question</option></select></label>
     <label>Priorité <select name="priorite"><option>P1</option><option>P2</option><option selected>P3</option><option>P4</option></select></label>
   </div>
