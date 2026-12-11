@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block contenu %}
+<h2>Nouveau ticket</h2>
+<form method="get" action="/app/tickets/nouveau">
+  <label>Société cliente
+    <select name="societe_id" required>
+      <option value="">Choisir…</option>
+      {% for soc in societes %}<option value="{{ soc.id }}">{{ soc.nom }}</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit">Continuer</button>
+</form>
+{% endblock %}

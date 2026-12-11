@@ -57,6 +57,7 @@ def page(request: Request, name: str, user: WebUser | None, **ctx) -> HTMLRespon
         {
             "user": p,
             "peut_ecrire": bool(p and p.has_any_role(*Roles.TICKET_WRITERS)),
+            "est_admin": bool(p and Roles.ADMIN in p.roles),
             **ctx,
         },
     )
@@ -165,9 +166,36 @@ def fiche(request: Request, telephone: str = Query(...), db: Session = Depends(g
     return RedirectResponse(url, status_code=303)
 
 
+@router.get("/tickets", response_class=HTMLResponse)
+def tickets_liste(request: Request, statut: str = "ouverts", priorite: str = "", societe_id: str = "",
+                  technicien: str = "", db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+    p = user.principal
+    stmt = (select(m.Ticket).join(m.Societe, m.Ticket.societe_id == m.Societe.id)
+            .order_by(m.Ticket.cree_le.desc()).limit(500))
+    if statut == "ouverts":
+        stmt = stmt.where(m.Ticket.statut.in_(m.STATUTS_OUVERTS))
+    elif statut in STATUTS:
+        stmt = stmt.where(m.Ticket.statut == statut)
+    if priorite:
+        stmt = stmt.where(m.Ticket.priorite == priorite)
+    if societe_id.isdigit():
+        stmt = stmt.where(m.Ticket.societe_id == int(societe_id))
+    if technicien:
+        stmt = stmt.where(m.Ticket.technicien.ilike(f"%{technicien}%"))
+    tickets = db.scalars(filtrer_societes(stmt, p)).all()
+    filtres = {"statut": statut, "priorite": priorite, "societe_id": societe_id, "technicien": technicien}
+    if request.headers.get("HX-Request"):
+        return page(request, "_tickets_tableau.html", user, tickets=tickets)
+    societes = db.scalars(filtrer_societes(select(m.Societe).order_by(m.Societe.nom), p)).all()
+    return page(request, "tickets.html", user, tickets=tickets, societes=societes, filtres=filtres)
+
+
 @router.get("/tickets/nouveau", response_class=HTMLResponse)
-def ticket_nouveau(request: Request, societe_id: int, contact_id: int | None = None, db: Session = Depends(get_db),
-                   user: WebUser = Depends(get_web_user)):
+def ticket_nouveau(request: Request, societe_id: int | None = None, contact_id: int | None = None,
+                   db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+    if societe_id is None:
+        societes = db.scalars(filtrer_societes(select(m.Societe).order_by(m.Societe.nom), user.principal)).all()
+        return page(request, "ticket_choix_societe.html", user, societes=societes)
     soc = societe_visible(db, societe_id, user.principal)
     return page(request, "ticket_nouveau.html", user, societe=soc, contact_id=contact_id, erreur=None)
 
@@ -222,3 +250,14 @@ def _ecrivain(user: WebUser, roles: set[str]):
     if not user.principal.has_any_role(*roles):
         raise HTTPException(403, "Votre rôle ne permet pas cette modification")
     return user.principal
+
+
+@router.get("/utilisateurs", response_class=HTMLResponse)
+def utilisateurs(request: Request, db: Session = Depends(get_db), user: WebUser = Depends(get_web_user),
+                 settings: Settings = Depends(get_settings)):
+    if Roles.ADMIN not in user.principal.roles:
+        raise HTTPException(403, "Page réservée aux administrateurs")
+    liste = db.scalars(select(m.Utilisateur).order_by(m.Utilisateur.derniere_connexion.desc())).all()
+    portail = "https://entra.microsoft.com/#view/Microsoft_AAD_IAM/StartboardApplicationsMenuBlade/~/AppAppsPreview"
+    return page(request, "utilisateurs.html", user, utilisateurs=liste, portail=portail,
+                api_client_id=settings.api_client_id)

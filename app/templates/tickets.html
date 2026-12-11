@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titre %}Tickets · Mini CRM{% endblock %}
+{% block contenu %}
+<div style="display:flex;justify-content:space-between;align-items:center">
+  <h2>Tickets</h2>
+  {% if peut_ecrire %}<a role="button" href="/app/tickets/nouveau">Nouveau ticket</a>{% endif %}
+</div>
+<form hx-get="/app/tickets" hx-target="#tableau" hx-swap="outerHTML" hx-trigger="change, input delay:300ms from:input[name=technicien]" hx-push-url="true">
+  <div class="grid">
+    <label>Statut
+      <select name="statut">
+        <option value="ouverts" {{ 'selected' if filtres.statut == 'ouverts' }}>Ouverts</option>
+        <option value="tous" {{ 'selected' if filtres.statut == 'tous' }}>Tous</option>
+        {% for k, v in STATUTS.items() %}<option value="{{ k }}" {{ 'selected' if filtres.statut == k }}>{{ v }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Priorité
+      <select name="priorite">
+        <option value="">Toutes</option>
+        {% for pr in ["P1", "P2", "P3", "P4"] %}<option {{ 'selected' if filtres.priorite == pr }}>{{ pr }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Société
+      <select name="societe_id">
+        <option value="">Toutes</option>
+        {% for soc in societes %}<option value="{{ soc.id }}" {{ 'selected' if filtres.societe_id == soc.id|string }}>{{ soc.nom }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Technicien <input name="technicien" value="{{ filtres.technicien }}" placeholder="Nom"></label>
+  </div>
+</form>
+{% include "_tickets_tableau.html" %}
+{% endblock %}

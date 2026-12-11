@@ -1,0 +1,7 @@
+<div id="tableau" class="overflow-auto">
+<p><small>{{ tickets|length }} ticket(s)</small></p>
+<table class="striped">
+  <thead><tr><th>Ticket</th><th>Société</th><th>Sujet</th><th>Priorité</th><th>Statut</th><th>Technicien</th><th>Échéance</th></tr></thead>
+  <tbody>{% with avec_societe=True %}{% include "_ticket_lignes.html" %}{% endwith %}</tbody>
+</table>
+</div>

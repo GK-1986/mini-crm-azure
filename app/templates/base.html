@@ -22,7 +22,7 @@
 <body>
   <header class="container">
     <nav>
-      <ul><li><a href="/app"><strong>Mini CRM support</strong></a></li><li><a href="/app/societes">Sociétés</a></li></ul>
+      <ul><li><a href="/app"><strong>Mini CRM support</strong></a></li><li><a href="/app/tickets">Tickets</a></li><li><a href="/app/societes">Sociétés</a></li>{% if est_admin %}<li><a href="/app/utilisateurs">Utilisateurs</a></li>{% endif %}</ul>
       {% if user %}
       <ul>
         <li class="user">{{ user.name }} · {{ user.roles|sort|join(", ") }}</li>

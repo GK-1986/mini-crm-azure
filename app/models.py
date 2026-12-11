@@ -163,3 +163,17 @@ class WebSession(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     data: Mapped[dict] = mapped_column(JSON, default=dict)
     maj_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant, onupdate=maintenant)
+
+
+class Utilisateur(Base):
+    """Utilisateur vu par le CRM lors de sa connexion à l'interface web (les comptes sont gérés dans Entra ID)."""
+
+    __tablename__ = "utilisateurs"
+
+    object_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    nom: Mapped[str] = mapped_column(String(200))
+    email: Mapped[str | None] = mapped_column(String(200))
+    roles: Mapped[list[str]] = mapped_column(JSON, default=list)
+    groupes: Mapped[list[str]] = mapped_column(JSON, default=list)
+    premiere_connexion: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+    derniere_connexion: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titre %}Utilisateurs · Mini CRM{% endblock %}
+{% block contenu %}
+<h2>Utilisateurs</h2>
+<p>Les comptes et les rôles se gèrent dans Microsoft Entra ID. Cette page liste les personnes qui se sont déjà connectées
+au CRM, avec les rôles et équipes lus dans leur jeton lors de leur dernière visite.</p>
+<details>
+  <summary>Ajouter un utilisateur ou changer son rôle</summary>
+  <ol>
+    <li>Créer le compte si besoin : Entra ID &gt; Users &gt; New user (ou inviter un invité externe).</li>
+    <li>Ouvrir <a href="{{ portail }}" target="_blank" rel="noopener">Enterprise applications</a> &gt; <strong>CRM-API</strong> &gt; Users and groups &gt; Add user/group.</li>
+    <li>Choisir la personne et le rôle (Admin, Manager, Commercial ou Lecture), puis Assign.</li>
+    <li>Pour l'équipe : ajouter la personne au groupe de sécurité de l'équipe.</li>
+    <li>La personne se déconnecte et se reconnecte au CRM pour que le changement soit pris en compte.</li>
+  </ol>
+</details>
+<table class="striped">
+  <thead><tr><th>Nom</th><th>Identifiant</th><th>Rôles</th><th>Équipes (ID de groupe)</th><th>Dernière connexion</th></tr></thead>
+  <tbody>
+  {% for u in utilisateurs %}
+    <tr>
+      <td>{{ u.nom }}</td>
+      <td>{{ u.email or u.object_id }}</td>
+      <td>{% for r in u.roles %}<span class="badge">{{ r.replace("CRM.", "") }}</span> {% endfor %}</td>
+      <td><small>{{ u.groupes|join(", ") or "—" }}</small></td>
+      <td>{{ u.derniere_connexion|date_fr }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5">Personne ne s'est encore connecté.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

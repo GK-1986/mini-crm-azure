@@ -139,3 +139,42 @@ def test_utilisateur_sans_role_refuse(demo, monkeypatch):
     demo.get("/app/auth/callback", params={"code": "ok", "state": "s"}, follow_redirects=False)
     r = demo.get("/app")
     assert r.status_code == 403 and "Aucun rôle CRM" in r.text
+
+
+def test_onglet_tickets_et_filtres(web):
+    page = web.get("/app/tickets")
+    assert page.status_code == 200 and "2 ticket(s)" in page.text and "Nouveau ticket" in page.text
+    assert "3 ticket(s)" in web.get("/app/tickets", params={"statut": "tous"}).text
+    r = web.get("/app/tickets", params={"statut": "tous", "priorite": "P2"}, headers={"HX-Request": "true"})
+    assert "1 ticket(s)" in r.text and "<html" not in r.text
+    assert "1 ticket(s)" in web.get("/app/tickets", params={"statut": "tous", "technicien": "karim"}).text
+    sid = web.get("/api/societes", params={"nom": "horizon"}, headers=ADMIN).json()[0]["id"]
+    assert "1 ticket(s)" in web.get("/app/tickets", params={"statut": "tous", "societe_id": sid}).text
+
+
+def test_nouveau_ticket_sans_societe_propose_le_choix(web):
+    r = web.get("/app/tickets/nouveau")
+    assert "Société cliente" in r.text and "Acme Industries" in r.text
+
+
+def test_onglet_utilisateurs(demo, monkeypatch):
+    from app.web import session
+    from tests.conftest import make_token
+
+    monkeypatch.setattr(session, "_msal_app",
+                        lambda settings, cache=None: FauxMsal(make_token(roles=["CRM.Admin"], groups=["g-1"],
+                                                                         preferred_username="alice@contoso.test")))
+    demo.get("/app/login", follow_redirects=False)
+    demo.get("/app/auth/callback", params={"code": "ok", "state": "s"}, follow_redirects=False)
+    r = demo.get("/app/utilisateurs")
+    assert r.status_code == 200
+    assert "alice@contoso.test" in r.text and "Admin" in r.text and "g-1" in r.text
+
+
+def test_utilisateurs_reserve_aux_admins(demo):
+    connecte("CRM.Manager")
+    try:
+        assert demo.get("/app/utilisateurs").status_code == 403
+        assert "Utilisateurs</a>" not in demo.get("/app").text
+    finally:
+        app.dependency_overrides.pop(get_web_user, None)

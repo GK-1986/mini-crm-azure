@@ -1,5 +1,6 @@
 """Connexion des utilisateurs à l'interface web via Microsoft Entra ID (MSAL, flux authorization code + PKCE)."""
 import secrets
+from datetime import timedelta, timezone
 from dataclasses import dataclass
 
 import msal
@@ -96,4 +97,22 @@ def get_web_user(request: Request, db: Session = Depends(get_db), settings: Sett
     principal = principal_from_token(result["access_token"], settings)
     if principal.is_application or not principal.roles:
         raise HTTPException(403, "Aucun rôle CRM ne vous est attribué. Demandez à un administrateur.")
+    enregistrer_utilisateur(db, principal)
     return WebUser(principal=principal, session_id=ws.id)
+
+
+def enregistrer_utilisateur(db: Session, p: Principal) -> None:
+    """Mémorise l'utilisateur, ses rôles et ses équipes (au plus une écriture toutes les 5 minutes)."""
+    u = db.get(m.Utilisateur, p.object_id)
+    maintenant = m.maintenant()
+    roles, groupes = sorted(p.roles), sorted(p.groups)
+    if u is None:
+        u = m.Utilisateur(object_id=p.object_id, nom=p.name, premiere_connexion=maintenant)
+        db.add(u)
+    else:
+        derniere = u.derniere_connexion if u.derniere_connexion.tzinfo else u.derniere_connexion.replace(tzinfo=timezone.utc)
+        if (u.roles, u.groupes, u.nom) == (roles, groupes, p.name) and maintenant - derniere < timedelta(minutes=5):
+            return
+    u.nom, u.roles, u.groupes, u.derniere_connexion = p.name, roles, groupes, maintenant
+    u.email = p.claims.get("preferred_username") or p.claims.get("upn") or u.email
+    db.commit()
