@@ -1,0 +1,132 @@
+# Étape 1 : préparer Azure, Entra ID et GitHub
+
+Ce guide se suit une seule fois, dans l'ordre. Comptez 45 minutes environ.
+À la fin, chaque modification poussée sur GitHub se déploie toute seule sur Azure.
+
+Gardez un bloc-notes ouvert : vous allez noter plusieurs identifiants (marqués **À NOTER**).
+
+---
+
+## A. Créer le groupe de ressources
+
+1. Ouvrez le [portail Azure](https://portal.azure.com) et lancez **Cloud Shell** (icône `>_` en haut), en mode **Bash**.
+2. Collez :
+
+   ```bash
+   az group create --name rg-crm-demo --location francecentral
+   az account show --query "{abonnement:id, tenant:tenantId}" -o table
+   ```
+
+3. **À NOTER** : l'ID d'abonnement et l'ID de tenant affichés.
+
+---
+
+## B. App registration « CRM-API » (l'API elle-même)
+
+Portail Azure > **Microsoft Entra ID** > **App registrations** (Inscriptions d'applications) > **New registration**.
+
+1. Nom : `CRM-API`. Types de comptes : **Accounts in this organizational directory only** (locataire unique). Pas d'URI de redirection. **Register**.
+2. **À NOTER** : `Application (client) ID` → c'est **API_CLIENT_ID**.
+3. **Expose an API** (Exposer une API) :
+   - À côté de *Application ID URI*, cliquez **Add** et gardez la valeur proposée `api://<client-id>`. **Save**.
+     **À NOTER** : cette valeur → **API_APP_ID_URI**.
+   - **Add a scope** : nom `CRM.Access`, *Who can consent* : **Admins and users**, nom d'affichage « Accéder au CRM », description « Permet d'utiliser le CRM au nom de l'utilisateur ». État **Enabled**. **Add scope**.
+4. **App roles** (Rôles d'application) > **Create app role**, six fois :
+
+   | Display name | Allowed member types | Value | Description |
+   | --- | --- | --- | --- |
+   | Admin CRM | Users/Groups | `CRM.Admin` | Tout voir et tout modifier |
+   | Manager CRM | Users/Groups | `CRM.Manager` | Gérer les fiches de son équipe |
+   | Commercial CRM | Users/Groups | `CRM.Commercial` | Modifier ses propres fiches |
+   | Lecture CRM | Users/Groups | `CRM.Lecture` | Lecture seule de son équipe |
+   | Remontée de fiche | Applications | `CRM.ScreenPop.Read` | Lecture seule pour la remontée de fiche |
+   | Journal d'appels | Applications | `CRM.CallLog.ReadWrite` | Lecture et écriture des appels, résumés et transcriptions |
+
+5. **Manifest** : cherchez `"requestedAccessTokenVersion"` (ou `"accessTokenAcceptedVersion"` dans l'ancien éditeur) et mettez la valeur `2`. **Save**.
+6. Exiger l'attribution d'un rôle : Microsoft Entra ID > **Enterprise applications** > `CRM-API` > **Properties** > *Assignment required?* : **Yes**. **Save**.
+7. Attribuer les rôles aux utilisateurs : même écran > **Users and groups** > **Add user/group** > choisissez l'utilisateur et le rôle. Commencez par vous donner **Admin CRM**.
+
+> L'app registration **CRM-Web** (interface web) sera créée à l'étape 3, quand l'interface existera.
+
+---
+
+## C. App registration « CRM-Postman » (tests avec un utilisateur)
+
+1. **New registration** : nom `CRM-Postman`, locataire unique.
+   *Redirect URI* : plateforme **Web**, valeur `https://oauth.pstmn.io/v1/callback`. **Register**.
+2. **À NOTER** : son `Application (client) ID`.
+3. **Certificates & secrets** > **New client secret** > durée 6 mois. **À NOTER** : la *Value* (visible une seule fois).
+4. **API permissions** > **Add a permission** > **My APIs** > `CRM-API` > **Delegated permissions** > cochez `CRM.Access` > **Add permissions**.
+5. Cliquez **Grant admin consent for …** et confirmez.
+
+---
+
+## D. App registration « CRM-ScreenPop » (lecture seule, remontée de fiche)
+
+1. **New registration** : nom `CRM-ScreenPop`, locataire unique, pas de redirection.
+2. **À NOTER** : son `Application (client) ID`.
+3. **Certificates & secrets** > **New client secret** (12 mois). **À NOTER** : la *Value*.
+4. **API permissions** > **Add a permission** > **My APIs** > `CRM-API` > **Application permissions** > cochez `CRM.ScreenPop.Read` > **Add permissions**.
+5. **Grant admin consent for …**.
+
+## E. App registration « CRM-CallLogger » (lecture et écriture des appels)
+
+Même chose que D, avec le nom `CRM-CallLogger` et la permission d'application `CRM.CallLog.ReadWrite`.
+
+---
+
+## F. App registration « CRM-GitHub-Deploy » (déploiement sans mot de passe)
+
+Cette identité permet à GitHub de déployer dans Azure, sans secret à renouveler.
+
+1. **New registration** : nom `CRM-GitHub-Deploy`, locataire unique. **À NOTER** : son `Application (client) ID` → **AZURE_CLIENT_ID**.
+2. **Certificates & secrets** > onglet **Federated credentials** > **Add credential** :
+   - Scénario : **GitHub Actions deploying Azure resources**
+   - Organization : `GK-1986` · Repository : `mini-crm-azure`
+   - Entity type : **Environment** · Environment name : `production`
+   - Nom : `github-production`. **Add**.
+3. Donner le droit de déployer : portail > **Resource groups** > `rg-crm-demo` > **Access control (IAM)** > **Add role assignment** > rôle **Contributor** > *Members* : **User, group, or service principal** > sélectionnez `CRM-GitHub-Deploy` > **Review + assign**.
+
+---
+
+## G. Renseigner GitHub
+
+Sur GitHub, dépôt `mini-crm-azure` > **Settings**.
+
+1. **Environments** > **New environment** > nom `production` > **Configure environment**.
+2. Dans cet environnement, section **Environment secrets** > **Add secret**, quatre fois :
+
+   | Nom | Valeur |
+   | --- | --- |
+   | `AZURE_CLIENT_ID` | client ID de CRM-GitHub-Deploy |
+   | `AZURE_TENANT_ID` | ID de tenant (section A) |
+   | `AZURE_SUBSCRIPTION_ID` | ID d'abonnement (section A) |
+   | `PG_ADMIN_PASSWORD` | un mot de passe fort de votre choix (16 caractères ou plus, majuscules, minuscules, chiffres). Gardez-le aussi de côté. |
+
+3. Section **Environment variables** > **Add variable**, trois fois :
+
+   | Nom | Valeur |
+   | --- | --- |
+   | `AZURE_RESOURCE_GROUP` | `rg-crm-demo` |
+   | `API_CLIENT_ID` | client ID de CRM-API |
+   | `API_APP_ID_URI` | `api://<client-id de CRM-API>` |
+
+> Les variables doivent être dans l'environnement `production`. Si `AZURE_RESOURCE_GROUP` est absent, le déploiement est simplement sauté.
+
+---
+
+## H. Lancer le premier déploiement
+
+1. Dépôt > onglet **Actions** > workflow **Tests et déploiement** > **Run workflow** > **Run workflow**.
+2. Attendez la fin (10 à 15 minutes la première fois : la base PostgreSQL est longue à créer).
+3. La dernière étape affiche `CRM en ligne : https://crm-web-xxxx.azurewebsites.net`.
+4. Vérifiez dans le navigateur :
+   - `…/health` répond `{"status":"ok"}` ;
+   - `…/docs` affiche la documentation de l'API ;
+   - `…/api/me` répond une erreur 401 : c'est normal, il faut un jeton.
+
+Ensuite, passez au guide [02-tester-avec-postman.md](02-tester-avec-postman.md).
+
+## En cas de problème
+
+Envoyez-moi une capture de l'étape en rouge dans l'onglet **Actions** : je corrige.

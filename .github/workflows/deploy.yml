@@ -1,0 +1,74 @@
+name: Tests et déploiement
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # connexion à Azure sans mot de passe (OIDC)
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  deploy:
+    needs: test
+    # Ne se lance qu'une fois les variables Azure renseignées dans GitHub (voir docs/01-azure-et-entra.md)
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AZURE_RESOURCE_GROUP != ''
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Connexion à Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Déployer l'infrastructure (Bicep)
+        id: infra
+        env:
+          PG_ADMIN_PASSWORD: ${{ secrets.PG_ADMIN_PASSWORD }}
+        run: |
+          outputs=$(az deployment group create \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "crm-${{ github.run_number }}" \
+            --template-file infra/main.bicep \
+            --parameters apiClientId="${{ vars.API_CLIENT_ID }}" \
+                         apiAppIdUri="${{ vars.API_APP_ID_URI }}" \
+                         pgAdminPassword="$PG_ADMIN_PASSWORD" \
+            --query properties.outputs -o json)
+          echo "webAppName=$(echo "$outputs" | jq -r .webAppName.value)" >> "$GITHUB_OUTPUT"
+          echo "webAppUrl=$(echo "$outputs" | jq -r .webAppUrl.value)" >> "$GITHUB_OUTPUT"
+
+      - name: Préparer le paquet
+        run: zip -r app.zip app requirements.txt -x '*/__pycache__/*'
+
+      - name: Déployer l'application
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ steps.infra.outputs.webAppName }}
+          package: app.zip
+
+      - name: Vérifier que l'application répond
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS "${{ steps.infra.outputs.webAppUrl }}/health"; then
+              echo; echo "CRM en ligne : ${{ steps.infra.outputs.webAppUrl }}"; exit 0
+            fi
+            sleep 10
+          done
+          echo "L'application ne répond pas après 5 minutes"; exit 1

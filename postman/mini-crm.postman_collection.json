@@ -1,0 +1,390 @@
+{
+  "info": {
+    "name": "Mini CRM",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Tests de l'API du mini CRM. Remplir les variables de la collection (voir docs/02-tester-avec-postman.md)."
+  },
+  "item": [
+    {
+      "name": "0. Public",
+      "item": [
+        {
+          "name": "Santé",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Utilisateur",
+      "auth": {
+        "type": "oauth2",
+        "oauth2": [
+          {
+            "key": "grant_type",
+            "value": "authorization_code",
+            "type": "string"
+          },
+          {
+            "key": "authUrl",
+            "value": "https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/authorize",
+            "type": "string"
+          },
+          {
+            "key": "accessTokenUrl",
+            "value": "https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token",
+            "type": "string"
+          },
+          {
+            "key": "clientId",
+            "value": "{{postmanClientId}}",
+            "type": "string"
+          },
+          {
+            "key": "clientSecret",
+            "value": "{{postmanClientSecret}}",
+            "type": "string"
+          },
+          {
+            "key": "scope",
+            "value": "{{apiAppIdUri}}/CRM.Access openid profile offline_access",
+            "type": "string"
+          },
+          {
+            "key": "redirect_uri",
+            "value": "https://oauth.pstmn.io/v1/callback",
+            "type": "string"
+          },
+          {
+            "key": "useBrowser",
+            "value": true,
+            "type": "boolean"
+          },
+          {
+            "key": "tokenName",
+            "value": "CRM utilisateur",
+            "type": "string"
+          },
+          {
+            "key": "addTokenTo",
+            "value": "header",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Qui suis-je ?",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ping (rôle CRM requis)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ping",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ping"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Santé de la base (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/health/db",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "health",
+                "db"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. ScreenPop (lecture seule)",
+      "auth": {
+        "type": "oauth2",
+        "oauth2": [
+          {
+            "key": "grant_type",
+            "value": "client_credentials",
+            "type": "string"
+          },
+          {
+            "key": "accessTokenUrl",
+            "value": "https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token",
+            "type": "string"
+          },
+          {
+            "key": "clientId",
+            "value": "{{screenPopClientId}}",
+            "type": "string"
+          },
+          {
+            "key": "clientSecret",
+            "value": "{{screenPopClientSecret}}",
+            "type": "string"
+          },
+          {
+            "key": "scope",
+            "value": "{{apiAppIdUri}}/.default",
+            "type": "string"
+          },
+          {
+            "key": "client_authentication",
+            "value": "body",
+            "type": "string"
+          },
+          {
+            "key": "tokenName",
+            "value": "CRM ScreenPop",
+            "type": "string"
+          },
+          {
+            "key": "addTokenTo",
+            "value": "header",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Qui suis-je ?",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ping (rôle CRM requis)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ping",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ping"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Santé de la base (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/health/db",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "health",
+                "db"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. CallLogger (lecture et écriture des appels)",
+      "auth": {
+        "type": "oauth2",
+        "oauth2": [
+          {
+            "key": "grant_type",
+            "value": "client_credentials",
+            "type": "string"
+          },
+          {
+            "key": "accessTokenUrl",
+            "value": "https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token",
+            "type": "string"
+          },
+          {
+            "key": "clientId",
+            "value": "{{callLoggerClientId}}",
+            "type": "string"
+          },
+          {
+            "key": "clientSecret",
+            "value": "{{callLoggerClientSecret}}",
+            "type": "string"
+          },
+          {
+            "key": "scope",
+            "value": "{{apiAppIdUri}}/.default",
+            "type": "string"
+          },
+          {
+            "key": "client_authentication",
+            "value": "body",
+            "type": "string"
+          },
+          {
+            "key": "tokenName",
+            "value": "CRM CallLogger",
+            "type": "string"
+          },
+          {
+            "key": "addTokenTo",
+            "value": "header",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Qui suis-je ?",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ping (rôle CRM requis)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/ping",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ping"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Santé de la base (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/health/db",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "health",
+                "db"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": ""
+    },
+    {
+      "key": "tenantId",
+      "value": ""
+    },
+    {
+      "key": "apiAppIdUri",
+      "value": ""
+    },
+    {
+      "key": "postmanClientId",
+      "value": ""
+    },
+    {
+      "key": "postmanClientSecret",
+      "value": ""
+    },
+    {
+      "key": "screenPopClientId",
+      "value": ""
+    },
+    {
+      "key": "screenPopClientSecret",
+      "value": ""
+    },
+    {
+      "key": "callLoggerClientId",
+      "value": ""
+    },
+    {
+      "key": "callLoggerClientSecret",
+      "value": ""
+    }
+  ]
+}
