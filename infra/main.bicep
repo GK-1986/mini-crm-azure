@@ -38,7 +38,7 @@ param pgAdminPassword string
 var suffix = uniqueString(resourceGroup().id)
 var webAppName = '${namePrefix}-web-${suffix}'
 var planName = '${namePrefix}-plan-${suffix}'
-var pgServerName = '${namePrefix}-pg-${suffix}'
+var pgServerName = '${namePrefix}-pg-${uniqueString(resourceGroup().id, pgLocation)}'
 var keyVaultName = 'kv-${namePrefix}-${take(suffix, 13)}'
 var logName = '${namePrefix}-log-${suffix}'
 var insightsName = '${namePrefix}-ai-${suffix}'
