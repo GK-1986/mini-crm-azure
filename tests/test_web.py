@@ -217,3 +217,35 @@ def test_role_support_via_api(demo):
     r = demo.patch(f"/api/tickets/{tid}", headers=support, json={"statut": "en_attente_client", "technicien": "Nadia"})
     assert r.status_code == 200
     assert demo.post("/api/societes", headers=support, json={"nom": "x"}).status_code == 403
+
+
+def test_gerer_societe_et_contacts(web):
+    r = web.post("/app/societes/nouvelle", data={"nom": "Nouvelle SARL", "telephones": "01 99 00 05 00 ; Standard"},
+                 follow_redirects=False)
+    assert r.status_code == 303
+    url = r.headers["location"]
+    sid = url.rsplit("/", 1)[1]
+    fiche = web.get(url).text
+    assert "Nouvelle SARL" in fiche and "+33199000500" in fiche and "Ajouter un contact" in fiche
+    r = web.post(f"/app/societes/{sid}/contacts/nouveau", data={
+        "prenom": "Inès", "nom": "Roux", "email": "ines@nouvelle.example", "fonction": "DSI", "autorise": "1",
+        "telephones": "06 39 98 05 01\n+33639980502"})
+    assert "Inès Roux" in r.text and "+33639980501, +33639980502" in r.text
+    # l'appelant est désormais reconnu
+    assert web.get("/app/fiche", params={"telephone": "0639980502"}, follow_redirects=False).status_code == 303
+    cid = r.text.split('href="/app/contacts/')[1].split("/")[0]
+    r = web.post(f"/app/contacts/{cid}/modifier", data={"prenom": "Inès", "nom": "Roux-Martin", "telephones": "06 39 98 05 03"})
+    assert "Roux-Martin" in r.text and "non autorisé" in r.text and "+33639980503" in r.text
+    r = web.post(f"/app/societes/{sid}/modifier", data={"nom": "Nouvelle SAS", "telephones": "abc"})
+    assert "Enregistrement impossible" in r.text
+    assert "Nouvelle SARL" in web.get(url).text  # rien n'a changé
+
+
+def test_support_ne_gere_pas_les_contacts(demo):
+    connecte("CRM.Support")
+    try:
+        sid = demo.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+        assert "Ajouter un contact" not in demo.get(f"/app/societes/{sid}").text
+        assert demo.get(f"/app/societes/{sid}/contacts/nouveau").status_code == 403
+    finally:
+        app.dependency_overrides.pop(get_web_user, None)

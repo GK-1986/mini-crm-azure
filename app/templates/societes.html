@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block contenu %}
-<h2>Sociétés clientes</h2>
+<div style="display:flex;justify-content:space-between;align-items:center">
+  <h2>Sociétés clientes</h2>
+  {% if peut_gerer %}<a role="button" href="/app/societes/nouvelle">Nouvelle société</a>{% endif %}
+</div>
 <input type="search" name="q" value="{{ q }}" placeholder="Nom ou numéro de téléphone"
        hx-get="/app/societes" hx-trigger="input changed delay:300ms, search" hx-target="#lignes">
 <table class="striped">

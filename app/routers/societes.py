@@ -103,6 +103,25 @@ def creer_societe(data: s.SocieteIn, db: Session = Depends(get_db), p: Principal
     return societe
 
 
+@router.patch("/{societe_id}", response_model=s.SocieteOut, summary="Modifier une société (nom, numéros)")
+def modifier_societe(
+    societe_id: int, data: s.SocietePatch, db: Session = Depends(get_db), p: Principal = Depends(gestionnaire)
+):
+    societe = societe_visible(db, societe_id, p)
+    if data.nom is not None:
+        societe.nom = data.nom
+    if "equipe" in data.model_fields_set:
+        societe.equipe = data.equipe or None
+    if data.telephones is not None:
+        nouveaux = [m.SocieteTelephone(numero=normaliser(t.numero), libelle=t.libelle) for t in data.telephones]
+        societe.telephones.clear()
+        db.flush()
+        societe.telephones.extend(nouveaux)
+    db.commit()
+    db.refresh(societe)
+    return societe
+
+
 @router.post("/{societe_id}/contacts", response_model=s.ContactOut, status_code=201, summary="Ajouter un contact")
 def creer_contact(
     societe_id: int, data: s.ContactIn, db: Session = Depends(get_db), p: Principal = Depends(gestionnaire)
@@ -164,3 +183,28 @@ def lister_interactions(
     if rappels_a_faire:
         stmt = stmt.where(m.Interaction.date_rappel.is_not(None), m.Interaction.rappel_fait.is_(False))
     return list(db.scalars(stmt))
+
+
+contacts_router = APIRouter(prefix="/api/contacts", tags=["Sociétés"])
+
+
+@contacts_router.patch("/{contact_id}", response_model=s.ContactOut, summary="Modifier un contact")
+def modifier_contact(
+    contact_id: int, data: s.ContactPatch, db: Session = Depends(get_db), p: Principal = Depends(gestionnaire)
+):
+    contact = db.get(m.Contact, contact_id)
+    if contact is None:
+        raise HTTPException(404, "Contact introuvable")
+    societe_visible(db, contact.societe_id, p)
+    for champ in ("prenom", "nom", "email", "fonction", "autorise"):
+        valeur = getattr(data, champ)
+        if valeur is not None:
+            setattr(contact, champ, valeur)
+    if data.telephones is not None:
+        nouveaux = [m.ContactTelephone(numero=normaliser(t)) for t in data.telephones]
+        contact.telephones.clear()
+        db.flush()
+        contact.telephones.extend(nouveaux)
+    db.commit()
+    db.refresh(contact)
+    return contact

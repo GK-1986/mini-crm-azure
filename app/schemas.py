@@ -69,6 +69,21 @@ class ContactIn(BaseModel):
     telephones: list[str] = []
 
 
+class SocietePatch(BaseModel):
+    nom: str | None = None
+    equipe: str | None = None
+    telephones: list[TelephoneIn] | None = Field(None, description="Remplace la liste des numéros")
+
+
+class ContactPatch(BaseModel):
+    prenom: str | None = None
+    nom: str | None = None
+    email: str | None = None
+    fonction: str | None = None
+    autorise: bool | None = None
+    telephones: list[str] | None = Field(None, description="Remplace la liste des numéros")
+
+
 # ---------- Contrats ----------
 
 class ContratIn(BaseModel):

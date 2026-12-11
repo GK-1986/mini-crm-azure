@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block contenu %}
+<h2>{{ "Modifier " ~ societe.nom if societe else "Nouvelle société" }}</h2>
+{% if erreur %}<article><strong>Enregistrement impossible :</strong> {{ erreur }}</article>{% endif %}
+<form method="post">
+  <label>Nom <input name="nom" required value="{{ valeurs.nom or '' }}"></label>
+  <label>Numéros de téléphone de la société
+    <textarea name="telephones" rows="4" placeholder="01 99 00 01 00 ; Standard&#10;+41 22 555 01 00 ; Genève">{{ valeurs.telephones or '' }}</textarea>
+    <small>Un numéro par ligne, libellé facultatif après « ; ». Tous les formats sont acceptés (convertis en +33…).</small>
+  </label>
+  <button type="submit">Enregistrer</button>
+  <a href="{{ '/app/societes/' ~ societe.id if societe else '/app/societes' }}">Annuler</a>
+</form>
+{% endblock %}

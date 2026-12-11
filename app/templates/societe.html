@@ -5,6 +5,8 @@
   <h2>{{ societe.nom }}</h2>
   <p>{{ societe.telephones|map(attribute="numero")|join(" · ") }}</p>
 </hgroup>
+{% if peut_gerer %}<a role="button" class="outline" href="/app/societes/{{ societe.id }}/modifier">Modifier la société</a>
+<a role="button" class="outline" href="/app/societes/{{ societe.id }}/contacts/nouveau">Ajouter un contact</a>{% endif %}
 {% if peut_ecrire %}<a role="button" href="/app/tickets/nouveau?societe_id={{ societe.id }}{% if contact_appelant %}&contact_id={{ contact_appelant }}{% endif %}">Créer un ticket</a>{% endif %}
 
 <div class="grid">
@@ -16,6 +18,7 @@
         {{ c.fonction or "" }} {{ c.email or "" }}<br>
         {{ c.telephones|map(attribute="numero")|join(", ") }}<br>
         {% if c.autorise %}<span class="badge s-resolu">autorisé</span>{% else %}<span class="badge p-P1">non autorisé</span>{% endif %}
+        {% if peut_gerer %} · <a href="/app/contacts/{{ c.id }}/modifier">Modifier</a>{% endif %}
       </p>
     {% else %}<p>Aucun contact.</p>{% endfor %}
   </article>

@@ -63,6 +63,7 @@ La documentation interactive complète est sur `https://<crm>/docs`.
 | POST | `/api/interactions` | les précédents + CallLog.ReadWrite |
 | POST | `/api/interactions/{id}/rappel-fait` | les précédents + CallLog.ReadWrite |
 | POST | `/api/societes`, `/api/societes/{id}/contacts`, `/api/societes/{id}/contrats` | Admin, Manager |
+| PATCH | `/api/societes/{id}` (nom, numéros), `/api/contacts/{id}` (champs, numéros, autorisé) | Admin, Manager |
 | POST | `/api/admin/donnees-demo?reinitialiser=false` | Admin |
 
 ## Données de démo

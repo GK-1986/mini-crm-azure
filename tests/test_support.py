@@ -174,3 +174,22 @@ def test_application_inconnue_affichee_par_son_id(demo):
     tid = demo.get(f"/api/societes/{acme_id(demo)}/tickets", headers=MCP).json()[0]["id"]
     r = demo.post(f"/api/tickets/{tid}/commentaires", headers=inconnue, json={"texte": "x"})
     assert r.json()["historique"][-1]["auteur"] == "Application 39a78249-x"
+
+
+def test_modifier_contact_et_societe(demo):
+    sid = acme_id(demo)
+    gest = user("CRM.Manager")
+    c = demo.post(f"/api/societes/{sid}/contacts", headers=gest,
+                  json={"prenom": "Zoé", "nom": "Petit", "telephones": ["06 39 98 01 09"]}).json()
+    r = demo.patch(f"/api/contacts/{c['id']}", headers=gest,
+                   json={"fonction": "DAF", "autorise": False, "telephones": ["+33 6 39 98 01 08", "01 99 00 01 09"]})
+    assert r.status_code == 200
+    assert r.json()["fonction"] == "DAF" and r.json()["autorise"] is False
+    assert [t["numero"] for t in r.json()["telephones"]] == ["+33639980108", "+33199000109"]
+    found = demo.get("/api/societes/recherche", params={"telephone": "0639980108"}, headers=MCP).json()
+    assert found["contact"]["prenom"] == "Zoé"
+    r = demo.patch(f"/api/societes/{sid}", headers=gest,
+                   json={"nom": "Acme Industries SA", "telephones": [{"numero": "01 99 00 01 01", "libelle": "Support"}]})
+    assert r.json()["nom"] == "Acme Industries SA"
+    assert r.json()["telephones"] == [{"numero": "+33199000101", "libelle": "Support"}]
+    assert demo.patch(f"/api/contacts/{c['id']}", headers=MCP, json={"nom": "x"}).status_code == 403

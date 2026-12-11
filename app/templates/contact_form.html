@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block contenu %}
+<h2>{{ "Modifier " ~ contact.prenom ~ " " ~ contact.nom if contact else "Nouveau contact" }} · {{ societe.nom }}</h2>
+{% if erreur %}<article><strong>Enregistrement impossible :</strong> {{ erreur }}</article>{% endif %}
+<form method="post">
+  <div class="grid">
+    <label>Prénom <input name="prenom" required value="{{ valeurs.prenom or '' }}"></label>
+    <label>Nom <input name="nom" required value="{{ valeurs.nom or '' }}"></label>
+  </div>
+  <div class="grid">
+    <label>E-mail <input name="email" type="email" value="{{ valeurs.email or '' }}"></label>
+    <label>Fonction <input name="fonction" value="{{ valeurs.fonction or '' }}"></label>
+  </div>
+  <label>Numéros de téléphone
+    <textarea name="telephones" rows="3" placeholder="06 39 98 01 01">{{ valeurs.telephones or '' }}</textarea>
+    <small>Un numéro par ligne. Ces numéros permettent de reconnaître l'appelant.</small>
+  </label>
+  <label><input type="checkbox" role="switch" name="autorise" value="1" {{ 'checked' if valeurs.autorise }}> Autorisé à ouvrir des tickets</label>
+  <button type="submit">Enregistrer</button>
+  <a href="/app/societes/{{ societe.id }}">Annuler</a>
+</form>
+{% endblock %}

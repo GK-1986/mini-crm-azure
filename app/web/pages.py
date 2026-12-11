@@ -64,6 +64,7 @@ def page(request: Request, name: str, user: WebUser | None, **ctx) -> HTMLRespon
             "user": p,
             "peut_ecrire": bool(p and p.has_any_role(*Roles.TICKET_WRITERS)),
             "est_admin": bool(p and Roles.ADMIN in p.roles),
+            "peut_gerer": bool(p and p.has_any_role(*Roles.REFERENTIAL_WRITERS)),
             **ctx,
         },
     )
@@ -143,6 +144,121 @@ def societes(request: Request, q: str = "", db: Session = Depends(get_db), user:
         liste = db.scalars(filtrer_societes(stmt, p)).all()
     gabarit = "_societes_lignes.html" if request.headers.get("HX-Request") else "societes.html"
     return page(request, gabarit, user, societes=liste, q=q)
+
+
+# ---------- Gestion des sociétés et contacts (Admin, Manager) ----------
+
+def _lignes(texte: str) -> list[str]:
+    return [ligne.strip() for ligne in re.split(r"[\n,]", texte or "") if ligne.strip()]
+
+
+def _tel_societe(texte: str) -> list[s.TelephoneIn]:
+    """Une ligne par numéro, libellé facultatif après « ; » : « 01 99 00 01 00 ; Standard »."""
+    out = []
+    for ligne in (l.strip() for l in (texte or "").splitlines() if l.strip()):
+        numero, _, libelle = ligne.partition(";")
+        out.append(s.TelephoneIn(numero=numero.strip(), libelle=libelle.strip() or None))
+    return out
+
+
+@router.get("/societes/nouvelle", response_class=HTMLResponse)
+def societe_nouvelle(request: Request, user: WebUser = Depends(get_web_user)):
+    _ecrivain(user, Roles.REFERENTIAL_WRITERS)
+    return page(request, "societe_form.html", user, societe=None, valeurs={}, erreur=None)
+
+
+@router.post("/societes/nouvelle")
+def societe_creer(request: Request, nom: str = Form(...), telephones: str = Form(""), db: Session = Depends(get_db),
+                  user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.REFERENTIAL_WRITERS)
+    try:
+        soc = api_societes.creer_societe(s.SocieteIn(nom=nom, telephones=_tel_societe(telephones)), db, p)
+    except HTTPException as exc:
+        db.rollback()
+        return page(request, "societe_form.html", user, societe=None, erreur=exc.detail,
+                    valeurs={"nom": nom, "telephones": telephones})
+    return RedirectResponse(f"/app/societes/{soc.id}", status_code=303)
+
+
+@router.get("/societes/{societe_id}/modifier", response_class=HTMLResponse)
+def societe_edition(request: Request, societe_id: int, db: Session = Depends(get_db),
+                    user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.REFERENTIAL_WRITERS)
+    soc = societe_visible(db, societe_id, p)
+    tels = "\n".join(f"{t.numero} ; {t.libelle}" if t.libelle else t.numero for t in soc.telephones)
+    return page(request, "societe_form.html", user, societe=soc, valeurs={"nom": soc.nom, "telephones": tels},
+                erreur=None)
+
+
+@router.post("/societes/{societe_id}/modifier")
+def societe_enregistrer(request: Request, societe_id: int, nom: str = Form(...), telephones: str = Form(""),
+                        db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.REFERENTIAL_WRITERS)
+    try:
+        api_societes.modifier_societe(societe_id, s.SocietePatch(nom=nom, telephones=_tel_societe(telephones)), db, p)
+    except HTTPException as exc:
+        db.rollback()
+        return page(request, "societe_form.html", user, societe=societe_visible(db, societe_id, p), erreur=exc.detail,
+                    valeurs={"nom": nom, "telephones": telephones})
+    return RedirectResponse(f"/app/societes/{societe_id}", status_code=303)
+
+
+@router.get("/societes/{societe_id}/contacts/nouveau", response_class=HTMLResponse)
+def contact_nouveau(request: Request, societe_id: int, telephone: str = "", db: Session = Depends(get_db),
+                    user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.REFERENTIAL_WRITERS)
+    soc = societe_visible(db, societe_id, p)
+    return page(request, "contact_form.html", user, societe=soc, contact=None, erreur=None,
+                valeurs={"autorise": True, "telephones": telephone})
+
+
+@router.post("/societes/{societe_id}/contacts/nouveau")
+def contact_creer(request: Request, societe_id: int, prenom: str = Form(...), nom: str = Form(...),
+                  email: str = Form(""), fonction: str = Form(""), autorise: str = Form(""),
+                  telephones: str = Form(""), db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.REFERENTIAL_WRITERS)
+    data = s.ContactIn(prenom=prenom, nom=nom, email=email or None, fonction=fonction or None,
+                       autorise=bool(autorise), telephones=_lignes(telephones))
+    try:
+        api_societes.creer_contact(societe_id, data, db, p)
+    except HTTPException as exc:
+        db.rollback()
+        return page(request, "contact_form.html", user, societe=societe_visible(db, societe_id, p), contact=None,
+                    erreur=exc.detail, valeurs={**data.model_dump(), "telephones": telephones})
+    return RedirectResponse(f"/app/societes/{societe_id}", status_code=303)
+
+
+@router.get("/contacts/{contact_id}/modifier", response_class=HTMLResponse)
+def contact_edition(request: Request, contact_id: int, db: Session = Depends(get_db),
+                    user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.REFERENTIAL_WRITERS)
+    contact = db.get(m.Contact, contact_id)
+    if contact is None:
+        raise HTTPException(404, "Contact introuvable")
+    soc = societe_visible(db, contact.societe_id, p)
+    valeurs = {"prenom": contact.prenom, "nom": contact.nom, "email": contact.email, "fonction": contact.fonction,
+               "autorise": contact.autorise, "telephones": "\n".join(t.numero for t in contact.telephones)}
+    return page(request, "contact_form.html", user, societe=soc, contact=contact, erreur=None, valeurs=valeurs)
+
+
+@router.post("/contacts/{contact_id}/modifier")
+def contact_enregistrer(request: Request, contact_id: int, prenom: str = Form(...), nom: str = Form(...),
+                        email: str = Form(""), fonction: str = Form(""), autorise: str = Form(""),
+                        telephones: str = Form(""), db: Session = Depends(get_db),
+                        user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.REFERENTIAL_WRITERS)
+    data = s.ContactPatch(prenom=prenom, nom=nom, email=email or "", fonction=fonction or "",
+                          autorise=bool(autorise), telephones=_lignes(telephones))
+    try:
+        contact = api_societes.modifier_contact(contact_id, data, db, p)
+    except HTTPException as exc:
+        db.rollback()
+        contact = db.get(m.Contact, contact_id)
+        if contact is None:
+            raise
+        return page(request, "contact_form.html", user, societe=societe_visible(db, contact.societe_id, p),
+                    contact=contact, erreur=exc.detail, valeurs={**data.model_dump(), "telephones": telephones})
+    return RedirectResponse(f"/app/societes/{contact.societe_id}", status_code=303)
 
 
 @router.get("/societes/{societe_id}", response_class=HTMLResponse)
