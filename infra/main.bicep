@@ -16,6 +16,9 @@ param pgLocation string = location
 @description('Niveau PostgreSQL : Standard_B1ms (Burstable, le moins cher), Standard_B2s, Standard_D2ds_v5...')
 param pgSku string = 'Standard_B1ms'
 
+@description('Noms lisibles des applications clientes : client-id=CRM-MCP;client-id=CRM-ScreenPop')
+param appNames string = ''
+
 @description('Préfixe des noms de ressources.')
 param namePrefix string = 'crm'
 
@@ -154,6 +157,7 @@ resource appSettings 'Microsoft.Web/sites/config@2023-12-01' = {
     AZURE_TENANT_ID: azureTenantId
     API_CLIENT_ID: apiClientId
     API_APP_ID_URI: apiAppIdUri
+    APP_NAMES: appNames
     PGHOST: postgres.properties.fullyQualifiedDomainName
     PGDATABASE: databaseName
     PGUSER: pgAdminUser

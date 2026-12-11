@@ -64,7 +64,7 @@ def test_creation_ticket_par_ia(demo):
     from datetime import datetime
     delta = datetime.fromisoformat(t["echeance"]) - datetime.fromisoformat(t["cree_le"])
     assert delta.total_seconds() == 2 * 3600
-    assert t["historique"][0]["auteur"] == "Application CRM-MCP"
+    assert t["historique"][0]["auteur"] == "CRM-MCP"
     # relecture par numéro lisible
     assert demo.get(f"/api/tickets/{t['numero']}", headers=SCREENPOP).json()["id"] == t["id"]
 
@@ -126,7 +126,7 @@ def test_journal_appel_par_numero(demo):
     body = r.json()
     assert body["numero"] == "+33639980101"
     assert body["contact_id"] is not None
-    assert body["auteur"] == "Application CRM-CallLogger"
+    assert body["auteur"] == "CRM-CallLogger"
 
 
 def test_demande_de_rappel(demo):
@@ -166,3 +166,11 @@ def test_referentiel_reserve_aux_gestionnaires(client):
 def test_donnees_demo_pas_deux_fois(demo):
     assert demo.post("/api/admin/donnees-demo", headers=ADMIN).status_code == 409
     assert demo.post("/api/admin/donnees-demo", params={"reinitialiser": True}, headers=ADMIN).status_code == 200
+
+
+def test_application_inconnue_affichee_par_son_id(demo):
+    from tests.conftest import bearer, make_token
+    inconnue = bearer(make_token(scp=None, idtyp="app", roles=["CRM.Ticket.ReadWrite"], name=None, azp="39a78249-x"))
+    tid = demo.get(f"/api/societes/{acme_id(demo)}/tickets", headers=MCP).json()[0]["id"]
+    r = demo.post(f"/api/tickets/{tid}/commentaires", headers=inconnue, json={"texte": "x"})
+    assert r.json()["historique"][-1]["auteur"] == "Application 39a78249-x"

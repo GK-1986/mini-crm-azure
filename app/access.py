@@ -28,5 +28,5 @@ def societe_visible(db: Session, societe_id: int, p: Principal) -> Societe:
 
 def auteur(p: Principal) -> str:
     if p.is_application:
-        return f"Application {p.name or p.object_id}"
+        return p.name if p.name.startswith("CRM-") else f"Application {p.name or p.object_id}"
     return p.name or p.object_id

@@ -9,6 +9,7 @@ os.environ.update(
     API_CLIENT_ID=API_CLIENT_ID,
     API_APP_ID_URI="api://crm-api",
     DATABASE_URL_OVERRIDE="sqlite+pysqlite:///:memory:",
+    APP_NAMES="aaaa-mcp=CRM-MCP;aaaa-screenpop=CRM-ScreenPop;aaaa-calllogger=CRM-CallLogger",
 )
 
 import jwt  # noqa: E402
@@ -54,7 +55,8 @@ def user(*roles, groups=None, name="Alice Test"):
 
 
 def application(*roles, name="CRM-MCP"):
-    return bearer(make_token(scp=None, idtyp="app", roles=list(roles), name=None, app_displayname=name))
+    azp = "AAAA-" + name.removeprefix("CRM-").upper()  # ID client fictif, casse ignorée
+    return bearer(make_token(scp=None, idtyp="app", roles=list(roles), name=None, azp=azp))
 
 
 ADMIN = user("CRM.Admin", name="Admin Test")

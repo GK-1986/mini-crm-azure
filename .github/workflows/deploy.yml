@@ -75,6 +75,7 @@ jobs:
             --parameters apiClientId="${{ vars.API_CLIENT_ID }}" \
                          apiAppIdUri="${{ vars.API_APP_ID_URI }}" \
                          pgAdminPassword="$PG_ADMIN_PASSWORD" \
+                         appNames="${{ vars.APP_NAMES }}" \
                          appServiceSku="${{ vars.APP_SERVICE_SKU || 'B1' }}" \
                          ${{ vars.APP_LOCATION && format('appLocation={0}', vars.APP_LOCATION) || '' }} \
                          ${{ vars.PG_LOCATION && format('pgLocation={0}', vars.PG_LOCATION) || '' }} \

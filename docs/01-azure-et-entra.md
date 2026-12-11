@@ -161,6 +161,7 @@ Sur GitHub, dépôt `mini-crm-azure` > **Settings**.
    | `AZURE_RESOURCE_GROUP` | `rg-crm-demo` |
    | `API_CLIENT_ID` | client ID de CRM-API |
    | `API_APP_ID_URI` | `api://<client-id de CRM-API>` |
+   | `APP_NAMES` (facultatif) | noms affichés dans l'historique, par exemple `<client-id CRM-MCP>=CRM-MCP;<client-id CRM-ScreenPop>=CRM-ScreenPop;<client-id CRM-CallLogger>=CRM-CallLogger` |
 
 > Les variables et secrets doivent être dans l'environnement `production`. S'il en manque, l'étape « Vérifier la configuration GitHub » échoue en listant les noms manquants.
 

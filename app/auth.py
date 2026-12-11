@@ -109,13 +109,21 @@ def get_principal(
 
     return Principal(
         object_id=claims.get("oid", ""),
-        name=claims.get("name") or claims.get("app_displayname") or claims.get("azp", ""),
+        name=_display_name(claims, is_app, settings),
         is_application=is_app,
         roles=roles,
         scopes=scopes,
         groups=set(claims.get("groups", [])),
         claims=claims,
     )
+
+
+def _display_name(claims: dict, is_app: bool, settings: Settings) -> str:
+    if not is_app:
+        return claims.get("name") or claims.get("preferred_username") or claims.get("oid", "")
+    # Les jetons v2 d'application ne portent pas le nom de l'application, seulement son ID client.
+    client_id = (claims.get("azp") or claims.get("appid") or "").lower()
+    return settings.app_name_map.get(client_id) or claims.get("app_displayname") or client_id
 
 
 def require_roles(*roles: str):

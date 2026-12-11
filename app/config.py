@@ -16,6 +16,14 @@ class Settings(BaseSettings):
     # Scope délégué exigé pour les jetons d'utilisateurs
     required_scope: str = "CRM.Access"
 
+    # Noms lisibles des applications clientes : "client-id=CRM-MCP;client-id=CRM-ScreenPop"
+    app_names: str = ""
+
+    @property
+    def app_name_map(self) -> dict[str, str]:
+        pairs = (p.split("=", 1) for p in self.app_names.split(";") if "=" in p)
+        return {k.strip().lower(): v.strip() for k, v in pairs}
+
     # Région par défaut pour interpréter les numéros saisis sans indicatif
     default_phone_region: str = "FR"
 
