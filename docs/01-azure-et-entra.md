@@ -117,8 +117,14 @@ Cette identité permet à GitHub de déployer dans Azure, sans secret à renouve
 1. **New registration** : nom `CRM-GitHub-Deploy`, locataire unique. **À NOTER** : son `Application (client) ID` → **AZURE_CLIENT_ID**.
 2. **Certificates & secrets** > onglet **Federated credentials** > **Add credential** :
    - Scénario : **GitHub Actions deploying Azure resources**
-   - Organization : `GK-1986` · Repository : `mini-crm-azure`
-   - Entity type : **Environment** · Environment name : `production`
+   - Organization : `GK-1986` · Organization ID : `221409829`
+   - Repository : `mini-crm-azure` · Repository ID : `1492366141`
+   - Entity type : **Environment** · GitHub environment name : `production`
+   - Vérifiez le *Subject identifier* calculé : `repo:GK-1986@221409829/mini-crm-azure@1492366141:environment:production`
+
+   > Les deux ID sont des identifiants GitHub qui ne changent jamais, même si le dépôt est renommé.
+   > Les dépôts créés depuis juillet 2026 émettent automatiquement ce format : aucun réglage à faire côté GitHub ni dans le workflow.
+   > Pour un autre dépôt, on les obtient avec `https://api.github.com/repos/<owner>/<repo>` (champs `owner.id` et `id`).
    - Nom : `github-production`. **Add**.
 3. Donner le droit de déployer : portail > **Resource groups** > `rg-crm-demo` > **Access control (IAM)** > **Add role assignment** > rôle **Contributor** > *Members* : **User, group, or service principal** > sélectionnez `CRM-GitHub-Deploy` > **Review + assign**.
 
