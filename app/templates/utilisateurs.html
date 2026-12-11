@@ -3,7 +3,7 @@
 {% block contenu %}
 <h2>Utilisateurs</h2>
 <p>Les comptes et les rôles se gèrent dans Microsoft Entra ID. Cette page liste les personnes qui se sont déjà connectées
-au CRM, avec les rôles et équipes lus dans leur jeton lors de leur dernière visite.</p>
+au CRM, avec les rôles lus dans leur jeton lors de leur dernière visite.</p>
 <details>
   <summary>Ajouter un utilisateur ou changer son rôle</summary>
   <ol>
@@ -25,20 +25,19 @@ au CRM, avec les rôles et équipes lus dans leur jeton lors de leur dernière v
   </form>
 </article>
 <table class="striped">
-  <thead><tr><th>Nom</th><th>Identifiant</th><th>Rôles</th><th>Équipes (ID de groupe)</th><th>Dernière connexion</th></tr></thead>
+  <thead><tr><th>Nom</th><th>Identifiant</th><th>Rôles</th><th>Dernière connexion</th></tr></thead>
   <tbody>
   {% for u in utilisateurs %}
     <tr>
       <td>{{ u.nom }}</td>
       <td>{{ u.email or u.object_id }}</td>
       <td>{% for r in u.roles %}<span class="badge">{{ r.replace("CRM.", "") }}</span> {% endfor %}</td>
-      <td><small>{{ u.groupes|join(", ") or "—" }}</small></td>
       <td>{% if u.object_id.startswith("manuel-") %}<em>pas encore connecté</em>
         <form method="post" action="/app/utilisateurs/{{ u.object_id }}/retirer" style="display:inline"><button class="outline secondary" style="padding:.1rem .5rem">Retirer</button></form>
         {% else %}{{ u.derniere_connexion|date_fr }}{% endif %}</td>
     </tr>
   {% else %}
-    <tr><td colspan="5">Personne ne s'est encore connecté.</td></tr>
+    <tr><td colspan="4">Personne ne s'est encore connecté.</td></tr>
   {% endfor %}
   </tbody>
 </table>

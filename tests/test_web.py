@@ -168,7 +168,7 @@ def test_onglet_utilisateurs(demo, monkeypatch):
     demo.get("/app/auth/callback", params={"code": "ok", "state": "s"}, follow_redirects=False)
     r = demo.get("/app/utilisateurs")
     assert r.status_code == 200
-    assert "alice@contoso.test" in r.text and "Admin" in r.text and "g-1" in r.text
+    assert "alice@contoso.test" in r.text and "Admin" in r.text and "g-1" not in r.text
 
 
 def test_utilisateurs_reserve_aux_admins(demo):
