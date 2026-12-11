@@ -152,7 +152,7 @@ Sur GitHub, dépôt `mini-crm-azure` > **Settings**.
    | `API_CLIENT_ID` | client ID de CRM-API |
    | `API_APP_ID_URI` | `api://<client-id de CRM-API>` |
 
-> Les variables doivent être dans l'environnement `production`. Si `AZURE_RESOURCE_GROUP` est absent, le déploiement est simplement sauté.
+> Les variables et secrets doivent être dans l'environnement `production`. S'il en manque, l'étape « Vérifier la configuration GitHub » échoue en listant les noms manquants.
 
 ---
 

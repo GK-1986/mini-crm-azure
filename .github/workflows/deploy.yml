@@ -14,8 +14,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -24,12 +24,37 @@ jobs:
 
   deploy:
     needs: test
-    # Ne se lance qu'une fois les variables Azure renseignées dans GitHub (voir docs/01-azure-et-entra.md)
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.AZURE_RESOURCE_GROUP != ''
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Les variables et secrets de l'environnement ne sont lisibles qu'à l'intérieur du job,
+    # d'où la vérification dans la première étape plutôt que dans le « if » ci-dessus.
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - name: Vérifier la configuration GitHub
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          API_CLIENT_ID: ${{ vars.API_CLIENT_ID }}
+          API_APP_ID_URI: ${{ vars.API_APP_ID_URI }}
+          HAS_CLIENT: ${{ secrets.AZURE_CLIENT_ID != '' }}
+          HAS_TENANT: ${{ secrets.AZURE_TENANT_ID != '' }}
+          HAS_SUB: ${{ secrets.AZURE_SUBSCRIPTION_ID != '' }}
+          HAS_PG: ${{ secrets.PG_ADMIN_PASSWORD != '' }}
+        run: |
+          missing=""
+          [ -n "$RG" ] || missing="$missing AZURE_RESOURCE_GROUP"
+          [ -n "$API_CLIENT_ID" ] || missing="$missing API_CLIENT_ID"
+          [ -n "$API_APP_ID_URI" ] || missing="$missing API_APP_ID_URI"
+          [ "$HAS_CLIENT" = true ] || missing="$missing AZURE_CLIENT_ID"
+          [ "$HAS_TENANT" = true ] || missing="$missing AZURE_TENANT_ID"
+          [ "$HAS_SUB" = true ] || missing="$missing AZURE_SUBSCRIPTION_ID"
+          [ "$HAS_PG" = true ] || missing="$missing PG_ADMIN_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Valeurs manquantes dans l'environnement GitHub 'production' :$missing (voir docs/01-azure-et-entra.md, section G)"
+            exit 1
+          fi
+          echo "Configuration complète."
+
+      - uses: actions/checkout@v5
 
       - name: Connexion à Azure
         uses: azure/login@v2
