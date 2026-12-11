@@ -43,7 +43,18 @@ Portail Azure > **Microsoft Entra ID** > **App registrations** (Inscriptions d'a
    | Journal d'appels | Applications | `CRM.CallLog.ReadWrite` | Lecture et écriture des appels, résumés et transcriptions |
    | Tickets (serveur MCP) | Applications | `CRM.Ticket.ReadWrite` | Lecture, création et suivi des tickets, commentaires, rappels |
 
-5. **Manifest** : cherchez `"requestedAccessTokenVersion"` (ou `"accessTokenAcceptedVersion"` dans l'ancien éditeur) et mettez la valeur `2`. **Save**.
+5. **Manifest** : la propriété `requestedAccessTokenVersion` est imbriquée dans le bloc `"api": { … }`.
+   Cherchez-la avec Ctrl+F, remplacez `null` par `2`, puis **Save** :
+
+   ```json
+   "api": {
+       ...
+       "requestedAccessTokenVersion": 2,
+       ...
+   }
+   ```
+
+   Dans l'ancien éditeur de manifeste (format AAD Graph), la même propriété s'appelle `accessTokenAcceptedVersion` et se trouve au premier niveau.
 6. **Token configuration** > **Add groups claim** > cochez **Security groups**, laissez *Group ID* pour le jeton d'accès > **Add**.
    Cela permet de limiter un utilisateur aux sociétés de son équipe (champ `equipe` d'une société = ID du groupe Entra).
 7. Exiger l'attribution d'un rôle : Microsoft Entra ID > **Enterprise applications** > `CRM-API` > **Properties** > *Assignment required?* : **Yes**. **Save**.
