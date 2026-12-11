@@ -18,6 +18,16 @@ Gardez un bloc-notes ouvert : vous allez noter plusieurs identifiants (marqués 
    ```
 
 3. **À NOTER** : l'ID d'abonnement et l'ID de tenant affichés.
+4. Activer les services Azure utilisés (une fois par abonnement) :
+
+   ```bash
+   for ns in Microsoft.Web Microsoft.DBforPostgreSQL Microsoft.KeyVault Microsoft.Insights Microsoft.OperationalInsights; do
+     az provider register --namespace $ns
+   done
+   az provider list --query "[?contains('Microsoft.Web Microsoft.DBforPostgreSQL Microsoft.KeyVault Microsoft.Insights Microsoft.OperationalInsights', namespace)].{service:namespace, etat:registrationState}" -o table
+   ```
+
+   Relancez la dernière commande jusqu'à voir **Registered** partout (quelques minutes).
 
 ---
 
