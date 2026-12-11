@@ -29,6 +29,10 @@ jobs:
     # Les variables et secrets de l'environnement ne sont lisibles qu'à l'intérieur du job,
     # d'où la vérification dans la première étape plutôt que dans le « if » ci-dessus.
     environment: production
+    # Un seul déploiement à la fois : le suivant attend la fin du précédent
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
     steps:
       - name: Vérifier la configuration GitHub
         env:
