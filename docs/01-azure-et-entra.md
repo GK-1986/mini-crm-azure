@@ -59,7 +59,14 @@ Portail Azure > **Microsoft Entra ID** > **App registrations** (Inscriptions d'a
    Dans le panneau : cochez **Security groups**. Dans les sections *ID*, *Access* et *SAML*, laissez **Group ID** sélectionné. **Add**.
    Cela permet de limiter un utilisateur aux sociétés de son équipe (champ `equipe` d'une société = ID du groupe Entra).
 7. Exiger l'attribution d'un rôle : Microsoft Entra ID > **Enterprise applications** > `CRM-API` > **Properties** > *Assignment required?* : **Yes**. **Save**.
-8. Attribuer les rôles aux utilisateurs : même écran > **Users and groups** > **Add user/group** > choisissez l'utilisateur et le rôle. Commencez par vous donner **Admin CRM**.
+8. Attribuer les rôles aux utilisateurs : même écran (Enterprise applications > `CRM-API`) > **Users and groups** > **Add user/group**.
+   - Sous **Users**, cliquez **None Selected**. Dans la recherche, tapez **le nom de la personne** (par exemple votre prénom), pas « CRM ». Sélectionnez-la > **Select**.
+   - Sous **Select a role**, cliquez **None Selected** > choisissez le rôle (commencez par vous donner **Admin CRM**) > **Select** > **Assign**.
+   - Recommencez pour chaque utilisateur de test. Un utilisateur ne peut avoir qu'un rôle par attribution : refaites **Add user/group** pour lui en donner un autre.
+
+   > Sans licence Entra ID P1, Azure affiche « Groups are not available for assignment… » : les rôles s'attribuent alors utilisateur par utilisateur. C'est sans conséquence pour la démo. Le cloisonnement par équipe fonctionne toujours, car il repose sur l'appartenance aux groupes de sécurité (étape 6), pas sur l'attribution de rôles à des groupes.
+   >
+   > Les rôles d'application (`CRM.ScreenPop.Read`, `CRM.CallLog.ReadWrite`, `CRM.Ticket.ReadWrite`) ne s'attribuent pas ici : ils sont donnés aux app registrations par le consentement administrateur (sections D, E et E bis).
 
 > L'app registration **CRM-Web** (interface web) sera créée à l'étape 3, quand l'interface existera.
 
