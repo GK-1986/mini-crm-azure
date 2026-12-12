@@ -64,8 +64,25 @@ def racine():
 
 @app.get("/health", tags=["Supervision"])
 def health() -> dict:
-    """Public : indique que l'application tourne."""
-    return {"status": "ok"}
+    """Public : indique que l'application tourne, avec les horloges (diagnostic des fuseaux horaires)."""
+    from datetime import datetime, timezone
+    from zoneinfo import ZoneInfo
+
+    from sqlalchemy import text
+
+    from app.db import get_engine
+
+    infos = {"status": "ok", "heure_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+             "heure_paris": datetime.now(ZoneInfo("Europe/Paris")).isoformat(timespec="seconds")}
+    try:
+        engine = get_engine()
+        if engine is not None and engine.dialect.name == "postgresql":
+            with engine.connect() as conn:
+                infos["base_timezone"] = conn.execute(text("show timezone")).scalar_one()
+                infos["base_now"] = conn.execute(text("select now()")).scalar_one().isoformat(timespec="seconds")
+    except Exception as exc:  # noqa: BLE001  le diagnostic ne doit jamais faire tomber /health
+        infos["base_erreur"] = type(exc).__name__
+    return infos
 
 
 @app.get("/api/me", tags=["Identité"])
