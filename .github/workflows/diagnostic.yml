@@ -1,0 +1,10 @@
+name: Diagnostic (appel de /health)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS https://crm-web-pds7syi7zynv6.azurewebsites.net/health; echo
