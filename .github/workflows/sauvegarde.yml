@@ -39,6 +39,9 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+      - name: Autoriser l'installation automatique des extensions az (containerapp)
+        run: az config set extension.use_dynamic_install=yes_without_prompt -o none
+
       - name: Inventaire du groupe de ressources
         run: |
           az resource list -g "$RG" --query "[].{nom:name,type:type,region:location}" -o table > sauvegarde/ressources.txt
