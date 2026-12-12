@@ -3,6 +3,7 @@ import re
 import secrets
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
@@ -366,14 +367,16 @@ async def contrat_enregistrer(request: Request, contrat_id: int, db: Session = D
 
 
 @router.get("/societes/{societe_id}", response_class=HTMLResponse)
-def societe(request: Request, societe_id: int, contact: int | None = None, db: Session = Depends(get_db),
-            user: WebUser = Depends(get_web_user)):
+def societe(request: Request, societe_id: int, contact: int | None = None, appel: str = "",
+            db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
     p = user.principal
     soc = societe_visible(db, societe_id, p)
     tickets = api_societes.lister_tickets_societe(societe_id, False, db, p)
     interactions = api_societes.lister_interactions(societe_id, False, db, p)
+    appelant = next((c for c in soc.contacts if c.id == contact), None)
     return page(request, "societe.html", user, societe=soc, tickets=tickets, interactions=interactions,
-                contrats=soc.contrats, contact_appelant=contact)
+                contrats=soc.contrats, contact_appelant=contact, appelant=appelant, numero_appel=appel,
+                contrats_actifs=[ct for ct in soc.contrats if ct.statut == "actif"])
 
 
 @router.get("/fiche", response_class=HTMLResponse)
@@ -386,10 +389,10 @@ def fiche(request: Request, telephone: str = Query(...), db: Session = Depends(g
         return page(request, "erreur.html", user, titre="Numéro illisible", message=exc.detail)
     if not res.trouve:
         return page(request, "fiche_inconnue.html", user, numero=res.numero)
-    url = f"/app/societes/{res.societe.id}"
+    params = {"appel": res.numero}
     if res.contact:
-        url += f"?contact={res.contact.id}"
-    return RedirectResponse(url, status_code=303)
+        params["contact"] = res.contact.id
+    return RedirectResponse(f"/app/societes/{res.societe.id}?{urlencode(params)}", status_code=303)
 
 
 @router.get("/tickets", response_class=HTMLResponse)
