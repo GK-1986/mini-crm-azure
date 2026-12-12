@@ -122,8 +122,9 @@ jobs:
       - name: Vérifier que l'application répond
         run: |
           for i in $(seq 1 30); do
-            if curl -fsS "${{ steps.infra.outputs.webAppUrl }}/health"; then
-              echo; echo "CRM en ligne : ${{ steps.infra.outputs.webAppUrl }}"; exit 0
+            # attend que la nouvelle version réponde (son /health donne les horloges)
+            if curl -fsS "${{ steps.infra.outputs.webAppUrl }}/health" | tee /tmp/health | grep -q heure_utc; then
+              cat /tmp/health; echo; echo "CRM en ligne : ${{ steps.infra.outputs.webAppUrl }}"; exit 0
             fi
             sleep 10
           done
