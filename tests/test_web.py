@@ -50,6 +50,16 @@ def test_remontee_de_fiche(web):
     assert r.headers["location"].startswith("/app/societes/")
     page = web.get(r.headers["location"])
     assert "appelant" in page.text and "Marie" in page.text and "CT-2026-001" in page.text
+    assert "Appel en cours · +33639980101" in page.text and "autorisé à ouvrir un ticket" in page.text
+
+
+def test_remontee_de_fiche_standard_societe(web):
+    sid = web.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    numero = web.get(f"/api/societes/{sid}", headers=ADMIN).json()["telephones"][0]["numero"]
+    r = web.get("/app/fiche", params={"telephone": numero}, follow_redirects=False)
+    assert "contact=" not in r.headers["location"]
+    page = web.get(r.headers["location"]).text
+    assert "Contact non identifié" in page and "CT-2026-001" in page
 
 
 def test_remontee_de_fiche_inconnue(web):

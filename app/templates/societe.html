@@ -5,6 +5,35 @@
   <h2>{{ societe.nom }}</h2>
   <p>{{ societe.telephones|map(attribute="numero")|join(" · ") }}</p>
 </hgroup>
+{% if appelant or numero_appel %}
+<article class="appelant fiche-appelant">
+  <header><strong>Appel en cours{% if numero_appel %} · {{ numero_appel }}{% endif %}</strong></header>
+  <div class="grid">
+    <div>
+      {% if appelant %}
+        <h3>{{ appelant.prenom }} {{ appelant.nom }}</h3>
+        <p>
+          {% if appelant.fonction %}{{ appelant.fonction }}<br>{% endif %}
+          Téléphone : {{ appelant.telephones|map(attribute="numero")|join(", ") or "—" }}<br>
+          E-mail : {% if appelant.email %}<a href="mailto:{{ appelant.email }}">{{ appelant.email }}</a>{% else %}—{% endif %}<br>
+          {% if appelant.autorise %}<span class="badge s-resolu">autorisé à ouvrir un ticket</span>{% else %}<span class="badge p-P1">non autorisé</span>{% endif %}
+        </p>
+      {% else %}
+        <h3>Contact non identifié</h3>
+        <p>Le numéro correspond au standard de la société, pas à un contact.
+        {% if peut_gerer %}<br><a href="/app/societes/{{ societe.id }}/contacts/nouveau?telephone={{ numero_appel|urlencode }}">Ajouter ce contact</a>{% endif %}</p>
+      {% endif %}
+    </div>
+    <div>
+      <h3>{{ societe.nom }}</h3>
+      {% for ct in contrats_actifs %}
+        <p>Contrat <strong>{{ ct.reference }}</strong> · {{ ct.niveau_service }}<br>
+        <small>{{ ct.solutions|join(", ") }}{% if ct.date_fin %} · fin le {{ ct.date_fin|date_fr(False) }}{% endif %}</small></p>
+      {% else %}<p><span class="badge p-P1">aucun contrat actif</span></p>{% endfor %}
+    </div>
+  </div>
+</article>
+{% endif %}
 {% if peut_gerer %}<a role="button" class="outline" href="/app/societes/{{ societe.id }}/modifier">Modifier la société</a>
 <a role="button" class="outline" href="/app/societes/{{ societe.id }}/contacts/nouveau">Ajouter un contact</a>{% endif %}
 {% if peut_ecrire %}<a role="button" href="/app/tickets/nouveau?societe_id={{ societe.id }}{% if contact_appelant %}&contact_id={{ contact_appelant }}{% endif %}">Créer un ticket</a>{% endif %}
