@@ -1,0 +1,107 @@
+name: Sauvegarde
+
+# Lancement manuel uniquement (onglet Actions > Sauvegarde > Run workflow).
+# Ne déploie rien et ne modifie pas l'application : il lit la configuration Azure,
+# exporte la base PostgreSQL, puis pose un tag + une release GitHub sur le commit sauvegardé.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Exporter aussi la base de données (pg_dump)"
+        type: boolean
+        default: true
+
+permissions:
+  id-token: write   # connexion à Azure (OIDC)
+  contents: write   # création du tag et de la release
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Nom de la sauvegarde
+        id: nom
+        run: |
+          nom="sauvegarde-$(TZ=Europe/Paris date +%Y-%m-%d-%Hh%M)"
+          echo "nom=$nom" >> "$GITHUB_OUTPUT"
+          mkdir -p sauvegarde
+          echo "Sauvegarde : $nom (commit $GITHUB_SHA)"
+
+      - name: Connexion à Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Autoriser l'installation automatique des extensions az (containerapp)
+        run: az config set extension.use_dynamic_install=yes_without_prompt -o none
+
+      - name: Inventaire du groupe de ressources
+        run: |
+          az resource list -g "$RG" --query "[].{nom:name,type:type,region:location}" -o table > sauvegarde/ressources.txt
+          cat sauvegarde/ressources.txt
+          # Modèle ARM de tout le groupe (CRM + serveur MCP). Certains types ne s'exportent pas : on garde l'avertissement.
+          az group export -n "$RG" --skip-resource-name-params --skip-all-params \
+            > sauvegarde/groupe-de-ressources.json 2> sauvegarde/groupe-de-ressources-avertissements.txt || true
+          web=$(az webapp list -g "$RG" --query "[?starts_with(name,'crm-web')].name | [0]" -o tsv)
+          echo "$web" > sauvegarde/nom-app-service.txt
+          # Noms des réglages de l'App Service seulement (les valeurs secrètes restent dans Key Vault).
+          az webapp config appsettings list -g "$RG" -n "$web" --query "[].name" -o tsv | sort > sauvegarde/app-service-reglages-noms.txt
+          az webapp config appsettings list -g "$RG" -n "$web" --query "[?name=='PGHOST'].value | [0]" -o tsv > sauvegarde/pghost.txt
+          az webapp config appsettings list -g "$RG" -n "$web" --query "[?name=='PGUSER'].value | [0]" -o tsv > sauvegarde/pguser.txt
+          # Image en service du serveur MCP (même groupe de ressources), pour pouvoir la redéployer telle quelle.
+          az containerapp show -g "$RG" -n nxo-mcp --query "properties.template.containers[0].image" -o tsv \
+            > sauvegarde/image-serveur-mcp.txt 2>/dev/null || echo "(Container App nxo-mcp introuvable)" > sauvegarde/image-serveur-mcp.txt
+
+      - name: Ouvrir le pare-feu PostgreSQL à ce runner (temporaire)
+        if: inputs.base
+        id: pg
+        run: |
+          host=$(cat sauvegarde/pghost.txt)
+          serveur=${host%%.*}
+          ip=$(curl -s https://api.ipify.org)
+          echo "serveur=$serveur" >> "$GITHUB_OUTPUT"
+          az postgres flexible-server firewall-rule create -g "$RG" -n "$serveur" \
+            --rule-name "sauvegarde-github-${{ github.run_id }}" \
+            --start-ip-address "$ip" --end-ip-address "$ip" -o none
+
+      - name: Exporter la base de données
+        if: inputs.base
+        env:
+          PGPASSWORD: ${{ secrets.PG_ADMIN_PASSWORD }}
+        run: |
+          export PGHOST=$(cat sauvegarde/pghost.txt) PGUSER=$(cat sauvegarde/pguser.txt) PGDATABASE=crm PGSSLMODE=require
+          pg_dump --version
+          # Format « custom » (pour pg_restore) + version SQL lisible.
+          pg_dump -Fc --no-owner -f sauvegarde/crm.dump
+          pg_dump --no-owner -f sauvegarde/crm.sql
+          ls -lh sauvegarde/crm.*
+          psql -At -c "select relname, n_live_tup from pg_stat_user_tables order by relname" > sauvegarde/nombre-de-lignes.txt
+          cat sauvegarde/nombre-de-lignes.txt
+
+      - name: Refermer le pare-feu PostgreSQL
+        if: always() && steps.pg.outputs.serveur != ''
+        run: |
+          az postgres flexible-server firewall-rule delete -g "$RG" -n "${{ steps.pg.outputs.serveur }}" \
+            --rule-name "sauvegarde-github-${{ github.run_id }}" --yes -o none
+
+      - name: Conserver la sauvegarde (artefact privé, 90 jours)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.nom.outputs.nom }}
+          path: sauvegarde/
+          retention-days: 90
+
+      - name: Poser le tag et la release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOM: ${{ steps.nom.outputs.nom }}
+        run: |
+          gh release create "$NOM" --target "$GITHUB_SHA" --title "$NOM" --notes \
+            "Point de retour du CRM (commit $GITHUB_SHA). Le code est dans les archives ci-dessous. La base de données et l'inventaire Azure sont dans l'artefact « $NOM » du run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} (gardé 90 jours : téléchargez-le pour le garder plus longtemps)."
