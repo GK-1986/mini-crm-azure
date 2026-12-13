@@ -340,3 +340,28 @@ def test_fiche_contact_journal_et_contacts_lies(web):
     assert "Rappel de Marie" in web.get(f"/app/tickets/{numero}").text
     r = web.post(f"/app/contacts/{marie['id']}/appels", data={"resume": "Hors ticket", "ticket": "__aucun__"})
     assert "Hors ticket" in r.text
+
+
+def test_filtres_avances_des_tickets(web):
+    from datetime import datetime, timedelta
+    sid = web.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    contacts = web.get(f"/api/societes/{sid}", headers=ADMIN).json()["contacts"]
+    marie = next(c for c in contacts if c["prenom"] == "Marie")
+    paul = next(c for c in contacts if c["prenom"] == "Paul")
+    page = web.get("/app/tickets").text
+    assert "Marie" in page and "Créé du" in page and "Échéance SLA" in page
+    tous = {"statut": "tous"}
+    assert "2 ticket(s)" in web.get("/app/tickets", params={**tous, "contact_id": marie["id"]}).text
+    assert "0 ticket(s)" in web.get("/app/tickets", params={**tous, "contact_id": paul["id"]}).text
+    assert "1 ticket(s)" in web.get("/app/tickets", params={**tous, "solution": "Webex"}).text
+    assert "1 ticket(s)" in web.get("/app/tickets", params={**tous, "categorie": "Question"}).text
+    assert "1 ticket(s)" in web.get("/app/tickets", params={**tous, "q": "son"}).text
+    demain = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%d")
+    assert "0 ticket(s)" in web.get("/app/tickets", params={**tous, "cree_du": demain}).text
+    assert "3 ticket(s)" in web.get("/app/tickets", params={**tous, "cree_au": demain}).text
+    # le P4 d'Acme (créé il y a 30 h, 24 h de délai) est en retard ; le P2 (créé il y a 3 h, 4 h) arrive à échéance
+    assert "1 ticket(s)" in web.get("/app/tickets", params={"echeance": "retard"}).text
+    assert "1 ticket(s)" in web.get("/app/tickets", params={"echeance": "4h"}).text
+    assert "0 ticket(s)" in web.get("/app/tickets", params={"technicien": "aucun"}).text
+    r = web.get("/app/tickets", params={**tous, "tri": "priorite"}, headers={"HX-Request": "true"}).text
+    assert r.index("P2") < r.index("P3") < r.index("P4")

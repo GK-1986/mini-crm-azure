@@ -1,14 +1,14 @@
 """Interface web : pages HTML rendues côté serveur, avec HTMX pour les mises à jour partielles."""
 import re
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app import models as m
@@ -419,12 +419,39 @@ def fiche(request: Request, telephone: str = Query(...), db: Session = Depends(g
     return RedirectResponse(url, status_code=303)
 
 
+ECHEANCES = {
+    "retard": "En retard",
+    "4h": "Dans les 4 h",
+    "aujourdhui": "Aujourd'hui",
+    "semaine": "Dans les 7 jours",
+}
+TRIS = {
+    "recents": "Plus récents d'abord",
+    "anciens": "Plus anciens d'abord",
+    "echeance": "Échéance la plus proche",
+    "priorite": "Priorité (P1 d'abord)",
+    "maj": "Dernière mise à jour",
+}
+
+
+def _jour_paris(texte: str, fin: bool = False) -> datetime | None:
+    """Date AAAA-MM-JJ saisie (heure de Paris) → instant UTC de début (ou de fin) de journée."""
+    try:
+        jour = datetime.strptime(texte.strip(), "%Y-%m-%d").replace(tzinfo=PARIS)
+    except ValueError:
+        return None
+    if fin:
+        jour += timedelta(days=1)
+    return jour.astimezone(timezone.utc)
+
+
 @router.get("/tickets", response_class=HTMLResponse)
 def tickets_liste(request: Request, statut: str = "ouverts", priorite: str = "", societe_id: str = "",
-                  technicien: str = "", db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+                  contact_id: str = "", technicien: str = "", solution: str = "", categorie: str = "",
+                  cree_du: str = "", cree_au: str = "", echeance: str = "", q: str = "", tri: str = "recents",
+                  db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
     p = user.principal
-    stmt = (select(m.Ticket).join(m.Societe, m.Ticket.societe_id == m.Societe.id)
-            .order_by(m.Ticket.cree_le.desc()).limit(500))
+    stmt = select(m.Ticket).join(m.Societe, m.Ticket.societe_id == m.Societe.id)
     if statut == "ouverts":
         stmt = stmt.where(m.Ticket.statut.in_(m.STATUTS_OUVERTS))
     elif statut in STATUTS:
@@ -433,17 +460,60 @@ def tickets_liste(request: Request, statut: str = "ouverts", priorite: str = "",
         stmt = stmt.where(m.Ticket.priorite == priorite)
     if societe_id.isdigit():
         stmt = stmt.where(m.Ticket.societe_id == int(societe_id))
+    if contact_id.isdigit():
+        cid = int(contact_id)
+        lies = select(m.ticket_contacts.c.ticket_id).where(m.ticket_contacts.c.contact_id == cid)
+        stmt = stmt.where(or_(m.Ticket.contact_id == cid, m.Ticket.id.in_(lies)))
     if technicien == "moi":
         stmt = stmt.where(m.Ticket.technicien == p.name)
+    elif technicien == "aucun":
+        stmt = stmt.where(m.Ticket.technicien.is_(None))
     elif technicien:
         stmt = stmt.where(m.Ticket.technicien.ilike(f"%{technicien}%"))
-    tickets = db.scalars(filtrer_societes(stmt, p)).all()
-    filtres = {"statut": statut, "priorite": priorite, "societe_id": societe_id, "technicien": technicien}
+    if solution:
+        stmt = stmt.where(m.Ticket.solution == solution)
+    if categorie:
+        stmt = stmt.where(m.Ticket.categorie == categorie)
+    if (debut := _jour_paris(cree_du)) is not None:
+        stmt = stmt.where(m.Ticket.cree_le >= debut)
+    if (fin := _jour_paris(cree_au, fin=True)) is not None:
+        stmt = stmt.where(m.Ticket.cree_le < fin)
+    now = datetime.now(timezone.utc)
+    if echeance in ECHEANCES:
+        stmt = stmt.where(m.Ticket.echeance.is_not(None), m.Ticket.statut.in_(m.STATUTS_OUVERTS))
+        if echeance == "retard":
+            stmt = stmt.where(m.Ticket.echeance < now)
+        else:
+            if echeance == "4h":
+                limite = now + timedelta(hours=4)
+            elif echeance == "aujourdhui":
+                limite = _jour_paris(now.astimezone(PARIS).strftime("%Y-%m-%d"), fin=True)
+            else:
+                limite = now + timedelta(days=7)
+            stmt = stmt.where(m.Ticket.echeance >= now, m.Ticket.echeance < limite)
+    if q.strip():
+        motif = f"%{q.strip()}%"
+        stmt = stmt.where(or_(m.Ticket.numero.ilike(motif), m.Ticket.description.ilike(motif),
+                              m.Societe.nom.ilike(motif)))
+    ordre = {
+        "anciens": [m.Ticket.cree_le.asc()],
+        "echeance": [m.Ticket.echeance.asc()],
+        "priorite": [m.Ticket.priorite.asc(), m.Ticket.echeance.asc()],
+        "maj": [m.Ticket.maj_le.desc()],
+    }.get(tri, [m.Ticket.cree_le.desc()])
+    stmt = stmt.order_by(*ordre).limit(500)
+    tickets = db.scalars(filtrer_societes(stmt, p)).unique().all()
+    filtres = {"statut": statut, "priorite": priorite, "societe_id": societe_id, "contact_id": contact_id,
+               "technicien": technicien, "solution": solution, "categorie": categorie, "cree_du": cree_du,
+               "cree_au": cree_au, "echeance": echeance, "q": q, "tri": tri}
     if request.headers.get("HX-Request"):
         return page(request, "_tickets_tableau.html", user, tickets=tickets)
     societes = db.scalars(filtrer_societes(select(m.Societe).order_by(m.Societe.nom), p)).all()
-    return page(request, "tickets.html", user, tickets=tickets, societes=societes, filtres=filtres,
-                techniciens=techniciens(db))
+    contacts = [(c, soc.nom) for soc in societes for c in sorted(soc.contacts, key=lambda c: (c.nom, c.prenom))]
+    categories = sorted({c for c in db.scalars(select(m.Ticket.categorie).distinct()) if c})
+    return page(request, "tickets.html", user, tickets=tickets, societes=societes, contacts=contacts,
+                filtres=filtres, techniciens=techniciens(db), produits=api_societes.catalogue(db),
+                categories=categories or ["Panne", "Demande", "Question"], ECHEANCES=ECHEANCES, TRIS=TRIS)
 
 
 @router.get("/tickets/nouveau", response_class=HTMLResponse)
