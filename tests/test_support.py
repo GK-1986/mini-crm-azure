@@ -302,3 +302,18 @@ def test_appel_du_serveur_mcp_garde_son_motif(demo):
     assert r.json()["interaction"]["motif"] == "Création de ticket" and r.json()["ticket_numero"] == numero
     dernier = demo.get(f"/api/tickets/{numero}", headers=MCP).json()["historique"][-1]
     assert dernier["type"] == "resume_appel" and dernier["texte"].startswith("Ticket P1 créé par l'IA")
+
+
+def test_journal_update_client_par_le_serveur_mcp(demo):
+    """« Update client » : information complémentaire dictée par le client au Virtual User."""
+    sid, marie, _ = _acme(demo)
+    numero = demo.post("/api/tickets", headers=MCP, json={
+        "societe_id": sid, "contact_id": marie["id"], "solution": "Teams", "categorie": "Panne",
+        "description": "Pas de son dans Teams"}).json()["numero"]
+    r = demo.post(f"/api/tickets/{numero}/journal", headers=MCP,
+                  json={"type": "update_client", "texte": "Le site de Lyon est aussi touché.", "telephone": "+33639980101"})
+    assert r.status_code == 201, r.text
+    e = r.json()["historique"][-1]
+    assert e["type"] == "update_client" and e["visible_client"] is True and e["texte"].startswith("Le site de Lyon")
+    vue_client = demo.get(f"/api/tickets/{numero}", params={"vue_client": True}, headers=MCP).json()
+    assert any(x["type"] == "update_client" for x in vue_client["historique"])

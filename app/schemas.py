@@ -11,7 +11,7 @@ Solution = str  # nom d'un produit du catalogue (GET /api/produits)
 StatutContrat = Literal["actif", "suspendu", "expire"]
 CanalInteraction = Literal["telephone", "email", "portail", "chat", "autre"]
 Niveau = Literal["eleve", "moyen", "faible"]
-TypeJournal = Literal["resume_appel", "mise_a_jour_client", "note_interne", "commentaire"]
+TypeJournal = Literal["resume_appel", "mise_a_jour_client", "update_client", "note_interne", "commentaire"]
 
 
 class Lecture(BaseModel):
