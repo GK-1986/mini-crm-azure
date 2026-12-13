@@ -67,8 +67,8 @@ jobs:
           serveur=${host%%.*}
           ip=$(curl -s https://api.ipify.org)
           echo "serveur=$serveur" >> "$GITHUB_OUTPUT"
-          az postgres flexible-server firewall-rule create -g "$RG" -n "$serveur" \
-            --rule-name "sauvegarde-github-${{ github.run_id }}" \
+          az postgres flexible-server firewall-rule create -g "$RG" --server-name "$serveur" \
+            --name "sauvegarde-github-${{ github.run_id }}" \
             --start-ip-address "$ip" --end-ip-address "$ip" -o none
 
       - name: Exporter la base de données
@@ -88,8 +88,8 @@ jobs:
       - name: Refermer le pare-feu PostgreSQL
         if: always() && steps.pg.outputs.serveur != ''
         run: |
-          az postgres flexible-server firewall-rule delete -g "$RG" -n "${{ steps.pg.outputs.serveur }}" \
-            --rule-name "sauvegarde-github-${{ github.run_id }}" --yes -o none
+          az postgres flexible-server firewall-rule delete -g "$RG" --server-name "${{ steps.pg.outputs.serveur }}" \
+            --name "sauvegarde-github-${{ github.run_id }}" --yes -o none
 
       - name: Conserver la sauvegarde (artefact privé, 90 jours)
         uses: actions/upload-artifact@v4
