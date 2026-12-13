@@ -70,7 +70,7 @@
 <h3>Activité sur les tickets</h3>
 {% for e in fiche.journal %}
   <p class="{{ '' if e.visible_client else 'interne' }}">
-    <small>{{ e.date|date_fr }} · {{ e.auteur }} · <span class="badge">{{ TYPES_JOURNAL.get(e.type, e.type) }}</span></small><br>{{ e.texte }}
+    <small>{{ e.date|date_fr }} · {{ e.auteur }} · <span class="badge j-{{ e.type }}">{{ TYPES_JOURNAL.get(e.type, e.type) }}</span></small><br>{{ e.texte }}
   </p>
 {% else %}<p>Aucune activité.</p>{% endfor %}
 {% endblock %}

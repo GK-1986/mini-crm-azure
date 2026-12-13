@@ -435,3 +435,13 @@ def test_historique_du_ticket_plus_recent_en_premier(web):
     web.post(f"/app/tickets/{numero}/journal", data={"type": "update_client", "texte": "Second ajout"})
     page = web.get(f"/app/tickets/{numero}").text
     assert page.index("Second ajout") < page.index("Premier ajout")
+
+
+def test_couleur_par_type_dans_le_journal(web):
+    sid = web.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    numero = web.get(f"/api/societes/{sid}/tickets", headers=ADMIN).json()[0]["numero"]
+    for type_ in ("mise_a_jour_client", "update_client", "resume_appel", "note_interne"):
+        web.post(f"/app/tickets/{numero}/journal", data={"type": type_, "texte": f"Entrée {type_}"})
+    page = web.get(f"/app/tickets/{numero}").text
+    for type_ in ("mise_a_jour_client", "update_client", "resume_appel", "note_interne"):
+        assert f'badge j-{type_}' in page and f'class="e-{type_}' in page
