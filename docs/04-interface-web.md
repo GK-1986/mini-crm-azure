@@ -43,6 +43,7 @@ Ouvrez `https://<crm>/app` : vous êtes redirigé vers la page de connexion Micr
 | Fiche contact | coordonnées, tickets (demandeur ou contact lié), journal d'appels avec résumés, activité ; bouton « Enregistrer un appel » |
 | Ticket | demandeur, contacts liés (lier / retirer), impact × urgence, journal : résumé d'appel, mise à jour client, note interne |
 | Remontée de fiche | `https://<crm>/app/fiche?telephone=+33639980101` ouvre la fiche du contact appelant (ou de la société si seul le standard est connu) |
+| Reprise d'appel | `https://<crm>/app/appel?societe=1&ticket=TCK-2026-000005` : écran ouvert par Nimbus au transfert du Virtual User. Appelant, société, contrat actif, résumé de l'IA, ticket concerné, autres tickets ouverts et derniers appels. Paramètres vides acceptés (sans ticket : pas de bloc ticket ; sans rien : liste des sociétés) |
 
 L'adresse de remontée de fiche est celle à configurer dans Nimbus (Conversation Context) à l'étape 4.
 
