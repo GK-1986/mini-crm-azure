@@ -419,6 +419,42 @@ def fiche(request: Request, telephone: str = Query(...), db: Session = Depends(g
     return RedirectResponse(url, status_code=303)
 
 
+@router.get("/appel", response_class=HTMLResponse)
+def reprise_appel(request: Request, societe: str = "", ticket: str = "", db: Session = Depends(get_db),
+                  user: WebUser = Depends(get_web_user)):
+    """Écran de reprise d'appel, ouvert par Nimbus (Conversation Context) au transfert du Virtual User.
+
+    societe = NXO_SocieteId, ticket = NXO_NumeroTicket ; l'un ou l'autre peut être vide
+    (ou rester sous la forme $(…) si Nimbus n'a pas remplacé le paramètre).
+    """
+    p = user.principal
+    ref = ticket.strip().upper()
+    tk = None
+    if re.fullmatch(r"TCK-\d{4}-\d+|\d+", ref):
+        try:
+            tk = api_tickets.charger_ticket(db, ref, p)
+        except HTTPException:
+            tk = None
+    societe_id = tk.societe_id if tk else (int(societe) if societe.strip().isdigit() else None)
+    if societe_id is None:
+        return RedirectResponse("/app/societes", status_code=303)
+    soc = societe_visible(db, societe_id, p)
+
+    interactions = list(db.scalars(
+        select(m.Interaction).where(m.Interaction.societe_id == soc.id).order_by(m.Interaction.cree_le.desc()).limit(10)
+    ))
+    # Ce que l'IA a enregistré juste avant le transfert : le dernier appel lié au ticket, sinon le dernier appel.
+    resume_ia = next((i for i in interactions if tk and i.ticket_id == tk.id), None) or (
+        interactions[0] if interactions else None)
+    contact = (tk.contact if tk else None) or (
+        db.get(m.Contact, resume_ia.contact_id) if resume_ia and resume_ia.contact_id else None)
+    ouverts = api_societes.tickets_ouverts(db, soc.id)
+    autres = [t for t in ouverts if not tk or t.id != tk.id]
+    return page(request, "appel.html", user, societe=soc, ticket=tk, ticket_demande=ref if ref and not tk else "",
+                contact=contact, contrat=api_societes.contrat_actif(db, soc.id), resume_ia=resume_ia,
+                autres_tickets=autres, nb_ouverts=len(ouverts), derniers_appels=[i for i in interactions if i is not resume_ia][:3])
+
+
 ECHEANCES = {
     "retard": "En retard",
     "4h": "Dans les 4 h",

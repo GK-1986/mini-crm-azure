@@ -365,3 +365,55 @@ def test_filtres_avances_des_tickets(web):
     assert "0 ticket(s)" in web.get("/app/tickets", params={"technicien": "aucun"}).text
     r = web.get("/app/tickets", params={**tous, "tri": "priorite"}, headers={"HX-Request": "true"}).text
     assert r.index("P2") < r.index("P3") < r.index("P4")
+
+
+# ---------- Écran de reprise d'appel (Conversation Context Nimbus) ----------
+
+def _ticket_ia(web):
+    """Simule l'appel traité par le Virtual User : ticket P1 créé puis appel enregistré, avant le transfert."""
+    from tests.conftest import MCP
+    sid = web.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    t = web.post("/api/tickets", headers=MCP, json={
+        "societe_id": sid, "telephone_appelant": "+33639980101", "solution": "Teams", "categorie": "Panne",
+        "description": "Plus aucun appel entrant sur Teams depuis 9 h, tout le site.", "priorite": "P1", "canal": "ia",
+    }).json()
+    web.post("/api/interactions", headers=MCP, json={
+        "societe_id": sid, "ticket_id": t["id"], "numero": "+33639980101", "motif": "Création de ticket",
+        "resume": "Teams coupé pour 40 utilisateurs, ticket P1 créé, transfert accepté.",
+    })
+    return sid, t["numero"]
+
+
+def test_reprise_appel_avec_ticket(web):
+    sid, numero = _ticket_ia(web)
+    page = web.get("/app/appel", params={"societe": sid, "ticket": numero}).text
+    assert "Reprise d'appel" in page and "Marie" in page and "Acme Industries" in page
+    assert "CT-2026-001" in page and numero in page and "P1" in page
+    assert "Teams coupé pour 40 utilisateurs" in page and "Création de ticket" in page
+
+
+def test_reprise_appel_ticket_seul_retrouve_la_societe(web):
+    _, numero = _ticket_ia(web)
+    page = web.get("/app/appel", params={"societe": "", "ticket": numero}).text
+    assert "Acme Industries" in page and numero in page
+
+
+def test_reprise_appel_sans_ticket(web):
+    sid, _ = _ticket_ia(web)
+    page = web.get("/app/appel", params={"societe": sid, "ticket": ""}).text
+    assert "Pas de ticket pour cet appel" in page and "Teams coupé" in page
+
+
+def test_reprise_appel_parametres_vides_ou_non_remplaces(web):
+    r = web.get("/app/appel", params={"societe": "", "ticket": ""}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/app/societes"
+    r = web.get("/app/appel", params={"societe": "$(CustomContextParameters.NXO_SocieteId)",
+                                      "ticket": "$(CustomContextParameters.NXO_NumeroTicket)"},
+                follow_redirects=False)
+    assert r.status_code == 303
+
+
+def test_reprise_appel_ticket_inconnu(web):
+    sid = web.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    page = web.get("/app/appel", params={"societe": sid, "ticket": "TCK-2026-999999"}).text
+    assert "Ticket TCK-2026-999999 introuvable" in page

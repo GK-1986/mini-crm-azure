@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block titre %}Reprise d'appel · {{ societe.nom }} · Mini CRM{% endblock %}
+{% block contenu %}
+<style>
+  .bandeau { border-left:6px solid #1f6feb }
+  .ia { border-left:6px solid #e0a800 }
+  .bandeau h4, .ia h4, .tk h4 { margin-bottom:.3rem }
+</style>
+<h2>Reprise d'appel</h2>
+
+<article class="bandeau">
+  <div class="grid">
+    <div>
+      <small>APPELANT</small>
+      {% if contact %}
+        <h4><a href="/app/contacts/{{ contact.id }}">{{ contact.prenom }} {{ contact.nom }}</a></h4>
+        {% if contact.fonction %}{{ contact.fonction }}<br>{% endif %}
+        {{ contact.telephones|map(attribute="numero")|join(", ") or "—" }}<br>
+        {% if contact.email %}<a href="mailto:{{ contact.email }}">{{ contact.email }}</a><br>{% endif %}
+        {% if contact.autorise %}<span class="badge s-resolu">autorisé à ouvrir un ticket</span>{% else %}<span class="badge p-P1">non autorisé</span>{% endif %}
+      {% else %}
+        <h4>Contact non identifié</h4>
+        {% if peut_gerer %}<a href="/app/societes/{{ societe.id }}/contacts/nouveau">Ajouter le contact</a>{% endif %}
+      {% endif %}
+    </div>
+    <div>
+      <small>SOCIÉTÉ</small>
+      <h4><a href="/app/societes/{{ societe.id }}">{{ societe.nom }}</a></h4>
+      {{ societe.telephones|map(attribute="numero")|join(", ") }}<br>
+      {{ nb_ouverts }} ticket(s) ouvert(s)
+    </div>
+    <div>
+      <small>CONTRAT ACTIF</small>
+      {% if contrat %}
+        <h4>{{ contrat.reference }} · {{ contrat.niveau_service }}</h4>
+        {{ contrat.solutions|join(", ") }}<br>
+        <small>Délais : P1 {{ contrat.delai_p1_heures }} h · P2 {{ contrat.delai_p2_heures }} h · P3 {{ contrat.delai_p3_heures }} h · P4 {{ contrat.delai_p4_heures }} h
+        {% if contrat.date_fin %}<br>Fin le {{ contrat.date_fin|date_fr(False) }}{% endif %}</small>
+      {% else %}
+        <h4><span class="badge p-P1">aucun contrat actif</span></h4>
+      {% endif %}
+    </div>
+  </div>
+</article>
+
+<div class="grid">
+  <article class="ia">
+    <small>CE QUE L'IA A FAIT PENDANT L'APPEL</small>
+    {% if resume_ia %}
+      <h4>{{ resume_ia.motif }}</h4>
+      <small>{{ (resume_ia.debut or resume_ia.cree_le)|date_fr }}{% if resume_ia.duree_secondes %} · {{ resume_ia.duree_secondes // 60 }} min {{ resume_ia.duree_secondes % 60 }} s{% endif %} · {{ resume_ia.agent or resume_ia.auteur }}</small>
+      <p>{{ resume_ia.resume or "Pas de résumé." }}</p>
+      {% if resume_ia.transcription %}<details><summary>Transcription</summary><small>{{ resume_ia.transcription }}</small></details>{% endif %}
+    {% else %}
+      <p>Aucun appel enregistré pour cette société.</p>
+    {% endif %}
+  </article>
+
+  <article class="tk">
+    <small>TICKET CONCERNÉ</small>
+    {% if ticket %}
+      <h4><a href="/app/tickets/{{ ticket.numero }}">{{ ticket.numero }}</a>
+        <span class="badge p-{{ ticket.priorite }}">{{ ticket.priorite }}</span>
+        <span class="badge s-{{ ticket.statut }}">{{ STATUTS[ticket.statut] }}</span></h4>
+      {{ ticket.solution }} · {{ ticket.categorie }} · créé via {{ ticket.canal }}<br>
+      Échéance : <strong class="{{ 'retard' if en_retard(ticket) }}">{{ ticket.echeance|date_fr }}</strong> · Technicien : {{ ticket.technicien or "non assigné" }}
+      <p><small>{{ ticket.description }}</small></p>
+      <a role="button" href="/app/tickets/{{ ticket.numero }}">Ouvrir le ticket</a>
+    {% else %}
+      <p>{% if ticket_demande %}Ticket {{ ticket_demande }} introuvable.{% else %}Pas de ticket pour cet appel.{% endif %}</p>
+      {% if peut_ecrire %}<a role="button" class="outline" href="/app/tickets/nouveau?societe_id={{ societe.id }}{% if contact %}&contact_id={{ contact.id }}{% endif %}">Créer un ticket</a>{% endif %}
+    {% endif %}
+  </article>
+</div>
+
+<h3>Autres tickets ouverts</h3>
+<table class="striped">
+  <thead><tr><th>Ticket</th><th>Sujet</th><th>Priorité</th><th>Statut</th><th>Technicien</th><th>Échéance</th></tr></thead>
+  <tbody>
+  {% for t in autres_tickets %}
+    <tr>
+      <td><a href="/app/tickets/{{ t.numero }}">{{ t.numero }}</a></td>
+      <td>{{ t.solution }} · {{ t.categorie }}</td>
+      <td><span class="badge p-{{ t.priorite }}">{{ t.priorite }}</span></td>
+      <td><span class="badge s-{{ t.statut }}">{{ STATUTS[t.statut] }}</span></td>
+      <td>{{ t.technicien or "—" }}</td>
+      <td class="{{ 'retard' if en_retard(t) }}">{{ t.echeance|date_fr }}</td>
+    </tr>
+  {% else %}<tr><td colspan="6">Aucun autre ticket ouvert.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h3>Derniers appels</h3>
+<table>
+  <tbody>
+  {% for i in derniers_appels %}
+    <tr><td>{{ (i.debut or i.cree_le)|date_fr }}</td><td><strong>{{ i.motif }}</strong> · {{ i.resume or "" }}</td></tr>
+  {% else %}<tr><td>Aucun autre appel.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endblock %}
