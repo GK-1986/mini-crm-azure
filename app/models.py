@@ -1,7 +1,7 @@
 """Modèle de données du CRM support."""
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, String, Table, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -12,6 +12,23 @@ def maintenant() -> datetime:
 
 
 STATUTS_OUVERTS = ("nouveau", "en_cours", "en_attente_client")
+
+# Types d'entrées du journal d'un ticket
+TYPES_JOURNAL = {
+    "resume_appel": "Résumé d'appel",
+    "mise_a_jour_client": "Mise à jour client",
+    "note_interne": "Note interne",
+    "commentaire": "Commentaire",
+    "changement_statut": "Changement",
+}
+
+# Priorité selon impact × urgence (matrice ITIL 3 × 3)
+NIVEAUX = ("eleve", "moyen", "faible")
+MATRICE_PRIORITE = {
+    ("eleve", "eleve"): "P1", ("eleve", "moyen"): "P2", ("moyen", "eleve"): "P2",
+    ("eleve", "faible"): "P3", ("moyen", "moyen"): "P3", ("faible", "eleve"): "P3",
+    ("moyen", "faible"): "P4", ("faible", "moyen"): "P4", ("faible", "faible"): "P4",
+}
 
 
 class Societe(Base):
@@ -90,6 +107,14 @@ class Contrat(Base):
         return getattr(self, f"delai_{priorite.lower()}_heures")
 
 
+ticket_contacts = Table(
+    "ticket_contacts",
+    Base.metadata,
+    Column("ticket_id", ForeignKey("tickets.id", ondelete="CASCADE"), primary_key=True),
+    Column("contact_id", ForeignKey("contacts.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
 class Ticket(Base):
     __tablename__ = "tickets"
 
@@ -108,9 +133,13 @@ class Ticket(Base):
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
     maj_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant, onupdate=maintenant)
     echeance: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    impact: Mapped[str | None] = mapped_column(String(10))  # eleve | moyen | faible
+    urgence: Mapped[str | None] = mapped_column(String(10))
 
     societe: Mapped[Societe] = relationship(lazy="joined")
-    contact: Mapped[Contact | None] = relationship(lazy="joined")
+    contact: Mapped[Contact | None] = relationship(lazy="joined")  # demandeur
+    contacts_lies: Mapped[list[Contact]] = relationship(secondary=ticket_contacts, lazy="selectin",
+                                                        order_by="Contact.nom")
     historique: Mapped[list["TicketEvenement"]] = relationship(
         back_populates="ticket", cascade="all, delete-orphan", order_by="TicketEvenement.date", lazy="selectin"
     )
@@ -123,11 +152,18 @@ class TicketEvenement(Base):
     ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), index=True)
     date: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
     auteur: Mapped[str] = mapped_column(String(200))
-    type: Mapped[str] = mapped_column(String(30))  # commentaire | changement_statut
+    type: Mapped[str] = mapped_column(String(30))  # voir TYPES_JOURNAL
     texte: Mapped[str] = mapped_column(Text)
     visible_client: Mapped[bool] = mapped_column(Boolean, default=True)
+    contact_id: Mapped[int | None] = mapped_column(ForeignKey("contacts.id", ondelete="SET NULL"), index=True)
+    interaction_id: Mapped[int | None] = mapped_column(Integer)
 
     ticket: Mapped[Ticket] = relationship(back_populates="historique")
+    contact: Mapped[Contact | None] = relationship(lazy="joined")
+
+    @property
+    def contact_nom(self) -> str | None:
+        return f"{self.contact.prenom} {self.contact.nom}" if self.contact else None
 
 
 class Interaction(Base):
@@ -151,8 +187,12 @@ class Interaction(Base):
     duree_secondes: Mapped[int | None] = mapped_column(Integer)
     transcription: Mapped[str | None] = mapped_column(Text)
     nimbus_session_id: Mapped[str | None] = mapped_column(String(100))
+    agent: Mapped[str | None] = mapped_column(String(200))  # agent du centre d'appel qui a pris l'appel
     auteur: Mapped[str] = mapped_column(String(200))
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+    contact: Mapped[Contact | None] = relationship(lazy="joined")
+    ticket: Mapped[Ticket | None] = relationship(lazy="joined")
 
 
 class WebSession(Base):

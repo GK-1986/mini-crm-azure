@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block titre %}{{ contact.prenom }} {{ contact.nom }} · Mini CRM{% endblock %}
+{% block contenu %}
+<hgroup>
+  <h2>{{ contact.prenom }} {{ contact.nom }}
+    {% if contact.autorise %}<span class="badge s-resolu">autorisé</span>{% else %}<span class="badge p-P1">non autorisé à ouvrir des tickets</span>{% endif %}</h2>
+  <p>Contact n° {{ contact.id }} · <a href="/app/societes/{{ contact.societe_id }}">{{ fiche.societe.nom }}</a>
+    {% if contact.fonction %} · {{ contact.fonction }}{% endif %}</p>
+</hgroup>
+<p>{{ contact.telephones|map(attribute="numero")|join(" · ") }}{% if contact.email %} · <a href="mailto:{{ contact.email }}">{{ contact.email }}</a>{% endif %}</p>
+{% if peut_gerer %}<a role="button" class="outline" href="/app/contacts/{{ contact.id }}/modifier">Modifier le contact</a>{% endif %}
+{% if peut_ecrire %}<a role="button" href="/app/tickets/nouveau?societe_id={{ contact.societe_id }}&contact_id={{ contact.id }}">Créer un ticket</a>{% endif %}
+
+<h3>Tickets ({{ fiche.tickets|length }}, dont {{ ouverts|length }} ouverts)</h3>
+<table class="striped">
+  <thead><tr><th>Ticket</th><th>Rôle</th><th>Sujet</th><th>Priorité</th><th>Statut</th><th>Technicien</th><th>Créé le</th></tr></thead>
+  <tbody>
+  {% for t in fiche.tickets %}
+    <tr>
+      <td><a href="/app/tickets/{{ t.numero }}">{{ t.numero }}</a></td>
+      <td>{{ "Demandeur" if t.role == "demandeur" else "Contact lié" }}</td>
+      <td>{{ t.solution }} · {{ t.categorie }}</td>
+      <td><span class="badge p-{{ t.priorite }}">{{ t.priorite }}</span></td>
+      <td><span class="badge s-{{ t.statut }}">{{ STATUTS[t.statut] }}</span></td>
+      <td>{{ t.technicien or "—" }}</td>
+      <td>{{ t.cree_le|date_fr }}</td>
+    </tr>
+  {% else %}<tr><td colspan="7">Aucun ticket.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h3>Journal d'appels</h3>
+{% if peut_ecrire %}
+<details>
+  <summary role="button" class="outline">Enregistrer un appel</summary>
+  <form method="post" action="/app/contacts/{{ contact.id }}/appels">
+    <div class="grid">
+      <label>Sens <select name="sens"><option value="entrant">Entrant</option><option value="sortant">Sortant</option></select></label>
+      <label>Durée (minutes) <input name="minutes" inputmode="decimal" placeholder="3"></label>
+      <label>Ticket concerné
+        <select name="ticket">
+          <option value="">Dernier ticket ouvert (automatique)</option>
+          {% for t in ouverts %}<option value="{{ t.numero }}">{{ t.numero }} · {{ t.solution }}</option>{% endfor %}
+          <option value="__aucun__">Aucun ticket</option>
+        </select>
+      </label>
+    </div>
+    <label>Résumé de l'appel <textarea name="resume" required></textarea></label>
+    <button type="submit">Enregistrer</button>
+  </form>
+</details>
+{% endif %}
+<table>
+  <thead><tr><th>Date</th><th>Appel</th><th>Résumé</th><th>Ticket</th><th>Agent</th></tr></thead>
+  <tbody>
+  {% for i in fiche.appels %}
+    <tr>
+      <td>{{ (i.debut or i.cree_le)|date_fr }}</td>
+      <td>{{ i.canal }}{% if i.sens %} {{ i.sens }}{% endif %}{% if i.duree_secondes %}<br><small>{{ i.duree_secondes // 60 }} min {{ i.duree_secondes % 60 }} s</small>{% endif %}</td>
+      <td><strong>{{ i.motif }}</strong><br>{{ i.resume or "" }}
+        {% if i.transcription %}<details><summary>Transcription</summary><small>{{ i.transcription }}</small></details>{% endif %}
+        {% if i.date_rappel %}<br><small>Rappel demandé le {{ i.date_rappel|date_fr }}{% if i.rappel_fait %} (fait){% endif %}</small>{% endif %}</td>
+      <td>{% if i.ticket_id %}{% set tk = fiche.tickets|selectattr("id", "equalto", i.ticket_id)|first %}{% if tk %}<a href="/app/tickets/{{ tk.numero }}">{{ tk.numero }}</a>{% endif %}{% endif %}</td>
+      <td>{{ i.agent or i.auteur }}</td>
+    </tr>
+  {% else %}<tr><td colspan="5">Aucun appel enregistré.</td></tr>{% endfor %}
+  </tbody>
+</table>
+
+<h3>Activité sur les tickets</h3>
+{% for e in fiche.journal %}
+  <p class="{{ '' if e.visible_client else 'interne' }}">
+    <small>{{ e.date|date_fr }} · {{ e.auteur }} · <span class="badge">{{ TYPES_JOURNAL.get(e.type, e.type) }}</span></small><br>{{ e.texte }}
+  </p>
+{% else %}<p>Aucune activité.</p>{% endfor %}
+{% endblock %}

@@ -40,7 +40,9 @@ Ouvrez `https://<crm>/app` : vous êtes redirigé vers la page de connexion Micr
 | Sociétés | recherche instantanée par nom ou par numéro de téléphone |
 | Fiche société | contacts (autorisés ou non), contrats et délais, tickets, interactions et transcriptions |
 | Ticket | description, échéance, historique (commentaires internes grisés), ajout de commentaire, changement de statut et de technicien |
-| Remontée de fiche | `https://<crm>/app/fiche?telephone=+33639980101` ouvre directement la fiche de l'appelant |
+| Fiche contact | coordonnées, tickets (demandeur ou contact lié), journal d'appels avec résumés, activité ; bouton « Enregistrer un appel » |
+| Ticket | demandeur, contacts liés (lier / retirer), impact × urgence, journal : résumé d'appel, mise à jour client, note interne |
+| Remontée de fiche | `https://<crm>/app/fiche?telephone=+33639980101` ouvre la fiche du contact appelant (ou de la société si seul le standard est connu) |
 
 L'adresse de remontée de fiche est celle à configurer dans Nimbus (Conversation Context) à l'étape 4.
 

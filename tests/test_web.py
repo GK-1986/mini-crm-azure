@@ -47,9 +47,10 @@ def test_recherche_par_nom_et_par_numero(web):
 def test_remontee_de_fiche(web):
     r = web.get("/app/fiche", params={"telephone": "+33639980101"}, follow_redirects=False)
     assert r.status_code == 303
-    assert r.headers["location"].startswith("/app/societes/")
+    assert r.headers["location"].startswith("/app/contacts/")
     page = web.get(r.headers["location"])
-    assert "appelant" in page.text and "Marie" in page.text and "CT-2026-001" in page.text
+    assert "Marie" in page.text and "Acme Industries" in page.text and "Journal d'appels" in page.text
+    assert "Agent IA Nimbus" in page.text and "Demandeur" in page.text
 
 
 def test_remontee_de_fiche_inconnue(web):
@@ -233,7 +234,7 @@ def test_gerer_societe_et_contacts(web):
     assert "Inès Roux" in r.text and "+33639980501, +33639980502" in r.text
     # l'appelant est désormais reconnu
     assert web.get("/app/fiche", params={"telephone": "0639980502"}, follow_redirects=False).status_code == 303
-    cid = r.text.split('href="/app/contacts/')[1].split("/")[0]
+    cid = r.text.split('href="/app/contacts/')[1].split('"')[0]
     r = web.post(f"/app/contacts/{cid}/modifier", data={"prenom": "Inès", "nom": "Roux-Martin", "telephones": "06 39 98 05 03"})
     assert "Roux-Martin" in r.text and "non autorisé" in r.text and "+33639980503" in r.text
     r = web.post(f"/app/societes/{sid}/modifier", data={"nom": "Nouvelle SAS", "telephones": "abc"})
@@ -306,3 +307,36 @@ def test_support_ne_modifie_pas_les_contrats(demo):
         assert demo.get(f"/app/societes/{sid}/contrats/nouveau").status_code == 403
     finally:
         app.dependency_overrides.pop(get_web_user, None)
+
+
+
+def test_fiche_contact_journal_et_contacts_lies(web):
+    sid = web.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    contacts = web.get(f"/api/societes/{sid}", headers=ADMIN).json()["contacts"]
+    marie = next(c for c in contacts if c["prenom"] == "Marie")
+    paul = next(c for c in contacts if c["prenom"] == "Paul")
+    r = web.post("/app/tickets", data={"societe_id": sid, "contact_id": marie["id"], "solution": "Teams",
+                                       "categorie": "Panne", "description": "Écran noir", "impact": "eleve",
+                                       "urgence": "eleve"})
+    assert "P1" in r.text and "Élevé" in r.text
+    numero = r.url.path.rsplit("/", 1)[1]
+    assert f"/app/contacts/{paul['id']}" not in r.text.split("Contacts liés")[1].split("</p>")[0]
+    r = web.post(f"/app/tickets/{numero}/journal", data={"type": "resume_appel", "contact_id": paul["id"],
+                                                         "texte": "Paul demande un point", "visible_client": "1"})
+    assert "Paul demande un point" in r.text and "Résumé d&#39;appel" in r.text
+    assert f'href="/app/contacts/{paul["id"]}"' in r.text.split("Contacts liés")[1].split("</p>")[0]
+    r = web.post(f"/app/tickets/{numero}/journal", data={"type": "note_interne", "texte": "Note secrète",
+                                                         "visible_client": "1"})
+    assert web.get(f"/api/tickets/{numero}", headers=ADMIN).json()["historique"][-1]["visible_client"] is False
+    r = web.post(f"/app/tickets/{numero}/contacts/{paul['id']}/retirer")
+    assert "aucun" in r.text.split("Contacts liés")[1].split("</p>")[0]
+    r = web.post(f"/app/tickets/{numero}/contacts", data={"contact_id": paul["id"]})
+    assert f'href="/app/contacts/{paul["id"]}"' in r.text.split("Contacts liés")[1].split("</p>")[0]
+    page = web.get(f"/app/contacts/{paul['id']}").text
+    assert numero in page and "Contact lié" in page and "Paul demande un point" in page
+    r = web.post(f"/app/contacts/{marie['id']}/appels", data={"resume": "Rappel de Marie", "minutes": "2,5",
+                                                              "ticket": numero})
+    assert "Rappel de Marie" in r.text and "2 min 30 s" in r.text
+    assert "Rappel de Marie" in web.get(f"/app/tickets/{numero}").text
+    r = web.post(f"/app/contacts/{marie['id']}/appels", data={"resume": "Hors ticket", "ticket": "__aucun__"})
+    assert "Hors ticket" in r.text

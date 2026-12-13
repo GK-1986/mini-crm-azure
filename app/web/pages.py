@@ -46,7 +46,8 @@ def en_retard(ticket) -> bool:
 
 
 templates.env.filters["date_fr"] = date_fr
-templates.env.globals.update(STATUTS=STATUTS, en_retard=en_retard)
+templates.env.globals.update(STATUTS=STATUTS, TYPES_JOURNAL=m.TYPES_JOURNAL,
+                             NIVEAUX={"eleve": "Élevé", "moyen": "Moyen", "faible": "Faible"}, en_retard=en_retard)
 
 
 def techniciens(db: Session) -> list[str]:
@@ -234,6 +235,34 @@ def contact_creer(request: Request, societe_id: int, prenom: str = Form(...), no
     return RedirectResponse(f"/app/societes/{societe_id}", status_code=303)
 
 
+@router.get("/contacts/{contact_id}", response_class=HTMLResponse)
+def contact_fiche(request: Request, contact_id: int, db: Session = Depends(get_db),
+                  user: WebUser = Depends(get_web_user)):
+    """Fiche 360° du contact : coordonnées, tickets, journal d'appels et entrées de journal."""
+    contact = api_societes.charger_contact(db, contact_id, user.principal)
+    fiche = api_societes.fiche_contact(db, contact)
+    ouverts = [t for t in fiche.tickets if t.statut in m.STATUTS_OUVERTS]
+    return page(request, "contact.html", user, contact=contact, fiche=fiche, ouverts=ouverts)
+
+
+@router.post("/contacts/{contact_id}/appels")
+def contact_appel(contact_id: int, resume: str = Form(...), sens: str = Form("entrant"), minutes: str = Form(""),
+                  ticket: str = Form(""), db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+    """Enregistre un appel du contact ; le résumé va au ticket choisi (par défaut : son dernier ticket ouvert)."""
+    p = _ecrivain(user, Roles.INTERACTION_WRITERS)
+    duree = int(float(minutes.replace(",", ".")) * 60) if minutes.strip() else None
+    data = s.AppelIn(contact_id=contact_id, resume=resume, sens=sens, duree_secondes=duree,
+                     agent=user.principal.name, ticket=ticket if ticket and ticket != "__aucun__" else None)
+    if ticket == "__aucun__":
+        contact = api_societes.charger_contact(db, contact_id, p)
+        api_interactions.creer_interaction(
+            s.InteractionIn(societe_id=contact.societe_id, contact_id=contact_id, motif="Appel", resume=resume,
+                            sens=sens, duree_secondes=duree, agent=user.principal.name), db, p)
+    else:
+        api_interactions.enregistrer_appel(data, db, p)
+    return RedirectResponse(f"/app/contacts/{contact_id}", status_code=303)
+
+
 @router.get("/contacts/{contact_id}/modifier", response_class=HTMLResponse)
 def contact_edition(request: Request, contact_id: int, db: Session = Depends(get_db),
                     user: WebUser = Depends(get_web_user)):
@@ -386,9 +415,7 @@ def fiche(request: Request, telephone: str = Query(...), db: Session = Depends(g
         return page(request, "erreur.html", user, titre="Numéro illisible", message=exc.detail)
     if not res.trouve:
         return page(request, "fiche_inconnue.html", user, numero=res.numero)
-    url = f"/app/societes/{res.societe.id}"
-    if res.contact:
-        url += f"?contact={res.contact.id}"
+    url = f"/app/contacts/{res.contact.id}" if res.contact else f"/app/societes/{res.societe.id}"
     return RedirectResponse(url, status_code=303)
 
 
@@ -433,6 +460,7 @@ def ticket_nouveau(request: Request, societe_id: int | None = None, contact_id: 
 @router.post("/tickets")
 def ticket_creer(request: Request, societe_id: int = Form(...), contact_id: str = Form(""), solution: str = Form(...),
                  categorie: str = Form(...), description: str = Form(...), priorite: str = Form("P3"),
+                 impact: str = Form(""), urgence: str = Form(""), contacts_lies: list[int] = Form([]),
                  technicien: str = Form(""), technicien_autre: str = Form(""), db: Session = Depends(get_db),
                  user: WebUser = Depends(get_web_user)):
     if technicien == "__autre__":
@@ -440,6 +468,8 @@ def ticket_creer(request: Request, societe_id: int = Form(...), contact_id: str 
     try:
         data = s.TicketIn(societe_id=societe_id, contact_id=int(contact_id) if contact_id else None, solution=solution,
                           categorie=categorie, description=description, priorite=priorite, canal="humain",
+                          impact=impact or None, urgence=urgence or None,
+                          contacts_lies=[c for c in contacts_lies if str(c) != contact_id],
                           technicien=technicien or None)
         ticket = api_tickets.creer_ticket(data, db, _ecrivain(user, Roles.TICKET_WRITERS))
     except (HTTPException, ValueError) as exc:
@@ -467,13 +497,44 @@ def ticket_commenter(request: Request, ref: str, texte: str = Form(...), visible
 
 @router.post("/tickets/{ref}/modifier")
 def ticket_modifier(ref: str, statut: str = Form(...), technicien: str = Form(""), technicien_autre: str = Form(""),
-                    commentaire: str = Form(""), db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
+                    commentaire: str = Form(""), impact: str = Form(""), urgence: str = Form(""),
+                    priorite: str = Form(""), db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
     p = _ecrivain(user, Roles.TICKET_WRITERS)
     t = api_tickets.charger_ticket(db, ref, p)
     if technicien == "__autre__":
         technicien = technicien_autre
-    data = s.TicketPatch(statut=statut, technicien=technicien, commentaire=commentaire or None)
+    data = s.TicketPatch(statut=statut, technicien=technicien, commentaire=commentaire or None,
+                         impact=impact or None, urgence=urgence or None, priorite=priorite or None)
     api_tickets.modifier_ticket(ref, data, db, p)
+    return RedirectResponse(f"/app/tickets/{t.numero}", status_code=303)
+
+
+@router.post("/tickets/{ref}/journal")
+def ticket_journal(ref: str, type: str = Form("mise_a_jour_client"), texte: str = Form(...),
+                   contact_id: str = Form(""), visible_client: str = Form(""), db: Session = Depends(get_db),
+                   user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.INTERACTION_WRITERS)
+    t = api_tickets.charger_ticket(db, ref, p)
+    appel = s.AppelDetails(agent=user.principal.name) if type == "resume_appel" else None
+    data = s.JournalIn(type=type, texte=texte, contact_id=int(contact_id) if contact_id else None,
+                       visible_client=bool(visible_client) if type != "note_interne" else False, appel=appel)
+    api_tickets.journaliser(t, data, db, p)
+    return RedirectResponse(f"/app/tickets/{t.numero}#historique", status_code=303)
+
+
+@router.post("/tickets/{ref}/contacts")
+def ticket_lier_contact(ref: str, contact_id: int = Form(...), db: Session = Depends(get_db),
+                        user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.TICKET_WRITERS)
+    t = api_tickets.ajouter_contact(ref, s.ContactLienIn(contact_id=contact_id), db, p)
+    return RedirectResponse(f"/app/tickets/{t.numero}", status_code=303)
+
+
+@router.post("/tickets/{ref}/contacts/{contact_id}/retirer")
+def ticket_retirer_contact(ref: str, contact_id: int, db: Session = Depends(get_db),
+                           user: WebUser = Depends(get_web_user)):
+    p = _ecrivain(user, Roles.TICKET_WRITERS)
+    t = api_tickets.retirer_contact(ref, contact_id, db, p)
     return RedirectResponse(f"/app/tickets/{t.numero}", status_code=303)
 
 

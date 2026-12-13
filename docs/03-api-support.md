@@ -46,6 +46,48 @@ La documentation interactive complète est sur `https://<crm>/docs`.
    }
    ```
 
+## Modèle ITSM : contacts, journal du ticket et résumés d'appel
+
+- **Chaque contact a un identifiant** (`id`) et appartient à une société. Sa fiche 360° :
+  `GET /api/contacts/{id}` ou `GET /api/contacts/recherche?telephone=…`
+  → coordonnées, société, tickets (rôle `demandeur` ou `lie`), journal d'appels et activité sur les tickets.
+- **Demandeur et contacts liés** : le ticket a un demandeur (`contact`) et des `contacts_lies`, d'autres contacts
+  de la même société qui peuvent appeler pour suivre ou modifier le ticket.
+  `POST /api/tickets/{ref}/contacts` `{"contact_id": 2}` les lie, `DELETE /api/tickets/{ref}/contacts/{id}` les retire.
+  Un contact d'une autre société est refusé (422).
+- **Priorité ITIL** : `impact` et `urgence` (`eleve`, `moyen`, `faible`) calculent la priorité
+  (Élevé × Élevé = P1, Élevé × Moyen = P2, Moyen × Moyen = P3, Faible × Faible = P4…) et l'échéance du contrat.
+- **Journal du ticket** : `POST /api/tickets/{ref}/journal` (rôles ticket + `CRM.CallLog.ReadWrite`)
+
+  ```json
+  {
+    "type": "resume_appel",
+    "texte": "Le client demande un point d'avancement.",
+    "appel": {"numero": "+33639980102", "sens": "entrant", "duree_secondes": 95, "agent": "Agent IA Nimbus"}
+  }
+  ```
+
+  `type` : `resume_appel`, `mise_a_jour_client`, `note_interne` (jamais visible du client) ou `commentaire`.
+  Le contact est retrouvé par `contact_id`, `telephone` ou `appel.numero` ; s'il n'était pas encore sur le ticket,
+  il y est lié. Un résumé d'appel crée aussi l'appel dans le journal d'appels du contact.
+- **Résumé d'appel Nimbus sans numéro de ticket** : `POST /api/appels` (CRM-CallLogger, via Power Automate)
+
+  ```json
+  {
+    "numero": "+33639980101",
+    "resume": "Résumé produit par Nimbus Companion",
+    "sens": "entrant",
+    "debut": "2026-12-13T09:00:00+01:00",
+    "duree_secondes": 240,
+    "agent": "Agent IA Nimbus",
+    "transcription": "…",
+    "ticket": null
+  }
+  ```
+
+  Avec `ticket`, le résumé va dans ce ticket. Sinon il va dans le dernier ticket ouvert du contact (demandeur
+  ou lié), sinon seulement dans son journal d'appels. La réponse indique `ticket_numero`.
+
 ## Toutes les routes
 
 | Méthode | Route | Rôles autorisés |
@@ -65,6 +107,10 @@ La documentation interactive complète est sur `https://<crm>/docs`.
 | POST | `/api/societes`, `/api/societes/{id}/contacts`, `/api/societes/{id}/contrats` | Admin, Manager |
 | PATCH | `/api/societes/{id}` (nom, numéros), `/api/contacts/{id}` (champs, numéros, autorisé) | Admin, Manager |
 | PATCH | `/api/contrats/{id}` (produits, niveau, délais P1–P4, statut, dates ; seuls les champs envoyés changent) | Admin, Manager |
+| GET | `/api/contacts/{id}`, `/api/contacts/recherche?telephone=` (fiche 360°) | tous |
+| POST / DELETE | `/api/tickets/{ref}/contacts` (lier ou retirer un contact) | Admin, Manager, Commercial, Support, Ticket.ReadWrite |
+| POST | `/api/tickets/{ref}/journal` (résumé d'appel, mise à jour client, note interne) | rôles ticket + CallLog.ReadWrite |
+| POST | `/api/appels` (résumé d'appel Nimbus, rattaché automatiquement au ticket) | rôles ticket + CallLog.ReadWrite |
 | GET | `/api/produits` (catalogue des produits que peut couvrir un contrat) | tous |
 | POST | `/api/produits` `{"nom": "Genesys"}` (ajout au catalogue) | Admin, Manager |
 | POST | `/api/admin/donnees-demo?reinitialiser=false` | Admin |

@@ -1,6 +1,6 @@
 """Sociétés clientes, contacts, contrats et recherche par téléphone."""
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app import models as m
@@ -202,7 +202,57 @@ def lister_interactions(
     return list(db.scalars(stmt))
 
 
-contacts_router = APIRouter(prefix="/api/contacts", tags=["Sociétés"])
+contacts_router = APIRouter(prefix="/api/contacts", tags=["Contacts"])
+
+
+def charger_contact(db: Session, contact_id: int, p: Principal) -> m.Contact:
+    contact = db.get(m.Contact, contact_id)
+    if contact is None:
+        raise HTTPException(404, "Contact introuvable")
+    societe_visible(db, contact.societe_id, p)
+    return contact
+
+
+def fiche_contact(db: Session, contact: m.Contact) -> s.ContactFiche:
+    lies = select(m.ticket_contacts.c.ticket_id).where(m.ticket_contacts.c.contact_id == contact.id)
+    tickets = db.scalars(
+        select(m.Ticket).where(or_(m.Ticket.contact_id == contact.id, m.Ticket.id.in_(lies)))
+        .order_by(m.Ticket.cree_le.desc())
+    ).unique().all()
+    appels = db.scalars(
+        select(m.Interaction).where(m.Interaction.contact_id == contact.id).order_by(m.Interaction.cree_le.desc())
+    ).unique().all()
+    journal = db.scalars(
+        select(m.TicketEvenement).where(m.TicketEvenement.contact_id == contact.id)
+        .order_by(m.TicketEvenement.date.desc())
+    ).unique().all()
+    return s.ContactFiche(
+        contact=s.ContactOut.model_validate(contact),
+        societe=s.SocieteResume.model_validate(contact.societe),
+        tickets=[s.TicketContact.model_validate({**s.TicketResume.model_validate(t).model_dump(),
+                                                 "role": "demandeur" if t.contact_id == contact.id else "lie"})
+                 for t in tickets],
+        appels=[s.InteractionOut.model_validate(i) for i in appels],
+        journal=[s.EvenementOut.model_validate(e) for e in journal],
+    )
+
+
+@contacts_router.get("/recherche", response_model=s.ContactFiche, summary="Fiche 360° d'un contact par téléphone")
+def rechercher_contact(telephone: str = Query(..., examples=["+33639980101"]), db: Session = Depends(get_db),
+                       p: Principal = Depends(lecteur)):
+    numero = normaliser(telephone)
+    stmt = (select(m.Contact).join(m.ContactTelephone).join(m.Societe, m.Contact.societe_id == m.Societe.id)
+            .where(m.ContactTelephone.numero == numero))
+    contact = db.scalars(filtrer_societes(stmt, p)).first()
+    if contact is None:
+        raise HTTPException(404, "Aucun contact avec ce numéro")
+    return fiche_contact(db, contact)
+
+
+@contacts_router.get("/{contact_id}", response_model=s.ContactFiche,
+                     summary="Fiche 360° d'un contact : société, tickets, appels, journal")
+def lire_contact(contact_id: int, db: Session = Depends(get_db), p: Principal = Depends(lecteur)):
+    return fiche_contact(db, charger_contact(db, contact_id, p))
 
 
 @contacts_router.patch("/{contact_id}", response_model=s.ContactOut, summary="Modifier un contact")

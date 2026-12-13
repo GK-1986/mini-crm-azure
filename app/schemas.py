@@ -10,6 +10,8 @@ Canal = Literal["ia", "humain", "portail"]
 Solution = str  # nom d'un produit du catalogue (GET /api/produits)
 StatutContrat = Literal["actif", "suspendu", "expire"]
 CanalInteraction = Literal["telephone", "email", "portail", "chat", "autre"]
+Niveau = Literal["eleve", "moyen", "faible"]
+TypeJournal = Literal["resume_appel", "mise_a_jour_client", "note_interne", "commentaire"]
 
 
 class Lecture(BaseModel):
@@ -131,11 +133,15 @@ class ContratOut(ContratIn, Lecture):
 # ---------- Tickets ----------
 
 class EvenementOut(Lecture):
+    id: int
     date: datetime
     auteur: str
     type: str
     texte: str
     visible_client: bool
+    contact_id: int | None = None
+    contact_nom: str | None = None
+    interaction_id: int | None = None
 
 
 class TicketResume(Lecture):
@@ -155,7 +161,10 @@ class TicketResume(Lecture):
 class TicketOut(TicketResume):
     description: str
     canal: str
-    contact: ContactOut | None
+    impact: str | None = None
+    urgence: str | None = None
+    contact: ContactOut | None = Field(description="Demandeur")
+    contacts_lies: list[ContactOut] = Field([], description="Autres contacts de la société qui suivent le ticket")
     societe: SocieteResume
     historique: list[EvenementOut]
 
@@ -170,13 +179,18 @@ class TicketIn(BaseModel):
     categorie: str = Field(examples=["Panne", "Demande", "Question"])
     description: str
     priorite: Priorite = "P3"
+    impact: Niveau | None = Field(None, description="Avec urgence, calcule la priorité (matrice ITIL)")
+    urgence: Niveau | None = None
     canal: Canal | None = Field(None, description="Par défaut : ia pour une application, humain pour un utilisateur")
     technicien: str | None = None
+    contacts_lies: list[int] = Field([], description="Autres contacts de la société à lier au ticket")
 
 
 class TicketPatch(BaseModel):
     statut: StatutTicket | None = None
     priorite: Priorite | None = None
+    impact: Niveau | None = None
+    urgence: Niveau | None = None
     technicien: str | None = Field(None, description="Nom du technicien ; chaîne vide pour désassigner")
     commentaire: str | None = Field(None, description="Texte ajouté à l'historique avec le changement")
     visible_client: bool = True
@@ -185,6 +199,37 @@ class TicketPatch(BaseModel):
 class CommentaireIn(BaseModel):
     texte: str
     visible_client: bool = True
+
+
+class AppelDetails(BaseModel):
+    sens: Literal["entrant", "sortant"] | None = "entrant"
+    numero: str | None = Field(None, description="Numéro de l'appelant ; identifie le contact si contact_id est vide")
+    debut: datetime | None = None
+    duree_secondes: int | None = None
+    agent: str | None = Field(None, description="Agent du centre d'appel")
+    transcription: str | None = None
+    nimbus_session_id: str | None = None
+
+
+class JournalIn(BaseModel):
+    type: TypeJournal = "mise_a_jour_client"
+    texte: str = Field(min_length=1)
+    contact_id: int | None = Field(None, description="Contact concerné (doit appartenir à la société du ticket)")
+    telephone: str | None = Field(None, description="Si contact_id est vide, le contact est retrouvé par ce numéro")
+    visible_client: bool | None = Field(None, description="Par défaut : false pour une note interne, true sinon")
+    appel: AppelDetails | None = Field(None, description="Détails de l'appel (résumé d'appel) ; crée aussi un journal d'appel")
+
+
+class ContactLienIn(BaseModel):
+    contact_id: int
+
+
+class AppelIn(AppelDetails):
+    """Résumé d'appel envoyé par Nimbus (Power Automate)."""
+    resume: str = Field(min_length=1)
+    contact_id: int | None = None
+    ticket: str | None = Field(None, description="Id ou numéro du ticket ; à défaut, dernier ticket ouvert du contact")
+    motif: str | None = None
 
 
 # ---------- Interactions et rappels ----------
@@ -203,6 +248,7 @@ class InteractionIn(BaseModel):
     duree_secondes: int | None = None
     transcription: str | None = None
     nimbus_session_id: str | None = None
+    agent: str | None = None
 
 
 class InteractionOut(Lecture):
@@ -221,6 +267,7 @@ class InteractionOut(Lecture):
     duree_secondes: int | None
     transcription: str | None
     nimbus_session_id: str | None
+    agent: str | None = None
     auteur: str
     cree_le: datetime
 
@@ -235,3 +282,23 @@ class RechercheTelephone(BaseModel):
     contact_autorise: bool | None = None
     contrat_actif: ContratOut | None = None
     tickets_ouverts: list[TicketResume] = []
+
+
+# ---------- Fiche contact 360° et journal d'appels ----------
+
+class TicketContact(TicketResume):
+    role: Literal["demandeur", "lie"]
+
+
+class ContactFiche(BaseModel):
+    contact: ContactOut
+    societe: SocieteResume
+    tickets: list[TicketContact]
+    appels: list[InteractionOut]
+    journal: list[EvenementOut] = Field(description="Entrées de journal de tickets qui concernent ce contact")
+
+
+class AppelOut(BaseModel):
+    interaction: InteractionOut
+    ticket_numero: str | None = Field(None, description="Ticket où le résumé a été journalisé, s'il y en a un")
+    contact: ContactOut | None = None

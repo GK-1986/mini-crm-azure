@@ -14,7 +14,7 @@
     <header><strong>Contacts</strong></header>
     {% for c in societe.contacts %}
       <p class="{{ 'appelant' if c.id == contact_appelant }}">
-        <strong>{{ c.prenom }} {{ c.nom }}</strong>{% if c.id == contact_appelant %} · <em>appelant</em>{% endif %}<br>
+        <strong><a href="/app/contacts/{{ c.id }}">{{ c.prenom }} {{ c.nom }}</a></strong>{% if c.id == contact_appelant %} · <em>appelant</em>{% endif %}<br>
         {{ c.fonction or "" }} {{ c.email or "" }}<br>
         {{ c.telephones|map(attribute="numero")|join(", ") }}<br>
         {% if c.autorise %}<span class="badge s-resolu">autorisé</span>{% else %}<span class="badge p-P1">non autorisé</span>{% endif %}
