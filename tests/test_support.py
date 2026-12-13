@@ -287,3 +287,18 @@ def test_appel_sans_ticket_va_au_dernier_ticket_ouvert(demo):
     assert demo.get(f"/api/contacts/{paul['id']}", headers=MCP).json()["appels"][0]["resume"] == "Question"
     assert demo.post("/api/appels", headers=CALLLOGGER,
                      json={"numero": "+33639989999", "resume": "x"}).status_code == 422
+
+
+def test_appel_du_serveur_mcp_garde_son_motif(demo):
+    """Le serveur MCP journalise le résumé sur le ticket créé ou consulté, avec son motif."""
+    sid, marie, _ = _acme(demo)
+    numero = demo.post("/api/tickets", headers=MCP, json={
+        "societe_id": sid, "contact_id": marie["id"], "solution": "Teams", "categorie": "Panne",
+        "description": "Teams coupé pour tout le site"}).json()["numero"]
+    r = demo.post("/api/appels", headers=MCP, json={
+        "ticket": numero, "numero": "+33639980101", "motif": "Création de ticket", "sens": "entrant",
+        "resume": "Ticket P1 créé par l'IA, transfert accepté.", "duree_secondes": 180})
+    assert r.status_code == 201, r.text
+    assert r.json()["interaction"]["motif"] == "Création de ticket" and r.json()["ticket_numero"] == numero
+    dernier = demo.get(f"/api/tickets/{numero}", headers=MCP).json()["historique"][-1]
+    assert dernier["type"] == "resume_appel" and dernier["texte"].startswith("Ticket P1 créé par l'IA")
