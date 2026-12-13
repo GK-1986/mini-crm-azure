@@ -26,7 +26,7 @@
     {% endif %}
     <p><small>Impact : {{ NIVEAUX.get(ticket.impact, "—") }} · Urgence : {{ NIVEAUX.get(ticket.urgence, "—") }}</small></p>
     <footer><small>Créé le {{ ticket.cree_le|date_fr }} · mis à jour le {{ ticket.maj_le|date_fr }}<br>
-      Échéance : <span class="{{ 'retard' if en_retard(ticket) }}">{{ ticket.echeance|date_fr }}</span> · Technicien : {{ ticket.technicien or "non assigné" }}</small></footer>
+      Échéance SLA (création + {{ ticket_delai }} h pour {{ ticket.priorite }}) : <span class="{{ 'retard' if en_retard(ticket) }}">{{ ticket.echeance|date_fr }}</span> · Technicien : {{ ticket.technicien or "non assigné" }}</small></footer>
   </article>
   {% if peut_ecrire %}
   <article>

@@ -40,7 +40,7 @@
 
 <h3>Tickets</h3>
 <table class="striped">
-  <thead><tr><th>Ticket</th><th>Sujet</th><th>Priorité</th><th>Statut</th><th>Technicien</th><th>Échéance</th></tr></thead>
+  <thead><tr><th>Ticket</th><th>Sujet</th><th>Priorité</th><th>Statut</th><th>Technicien</th><th>Créé le</th><th title="Heure limite de résolution : création + délai du contrat pour la priorité">Échéance SLA</th></tr></thead>
   <tbody>{% with avec_societe=False %}{% include "_ticket_lignes.html" %}{% endwith %}</tbody>
 </table>
 

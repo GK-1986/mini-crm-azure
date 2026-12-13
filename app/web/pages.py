@@ -483,7 +483,9 @@ def ticket_creer(request: Request, societe_id: int = Form(...), contact_id: str 
 @router.get("/tickets/{ref}", response_class=HTMLResponse)
 def ticket(request: Request, ref: str, db: Session = Depends(get_db), user: WebUser = Depends(get_web_user)):
     t = api_tickets.charger_ticket(db, ref, user.principal)
-    return page(request, "ticket.html", user, ticket=t, techniciens=techniciens(db))
+    contrat = db.get(m.Contrat, t.contrat_id) if t.contrat_id else None
+    return page(request, "ticket.html", user, ticket=t, techniciens=techniciens(db),
+                ticket_delai=contrat.delai_heures(t.priorite) if contrat else "?")
 
 
 @router.post("/tickets/{ref}/commentaires", response_class=HTMLResponse)
