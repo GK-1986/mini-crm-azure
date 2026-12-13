@@ -111,6 +111,9 @@ def enregistrer_appel(data: s.AppelIn, db: Session = Depends(get_db), p: Princip
         evt = api_tickets.journaliser(
             ticket, s.JournalIn(type="resume_appel", texte=data.resume, appel=details), db, p, contact=contact)
         interaction = db.get(m.Interaction, evt.interaction_id)
+        if data.motif:  # « Création de ticket », « Suivi de ticket »… plutôt que « Appel · TCK-… »
+            interaction.motif = data.motif
+            db.commit()
         return s.AppelOut(interaction=interaction, ticket_numero=ticket.numero, contact=contact)
 
     if contact is None:
