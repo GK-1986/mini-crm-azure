@@ -26,7 +26,14 @@ def societe_visible(db: Session, societe_id: int, p: Principal) -> Societe:
     return societe
 
 
+NOM_ASSISTANT_IA = "Assistant IA Luware"
+
+
 def auteur(p: Principal) -> str:
+    """Nom affiché dans l'historique. Le serveur MCP (seule application avec CRM.Ticket.ReadWrite)
+    est l'assistant vocal du Virtual User Nimbus."""
+    if p.is_application and Roles.TICKET_READWRITE in p.roles:
+        return NOM_ASSISTANT_IA
     if p.is_application:
         return p.name if p.name.startswith("CRM-") else f"Application {p.name or p.object_id}"
     return p.name or p.object_id

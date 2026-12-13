@@ -426,3 +426,12 @@ def test_types_du_journal_update_nxo_et_update_client(web):
     assert ">Update NXO<" in page and ">Update client<" in page and "Mise à jour client" not in page
     web.post(f"/app/tickets/{numero}/journal", data={"type": "update_client", "texte": "Info du client"})
     assert "Update client" in web.get(f"/app/tickets/{numero}").text
+
+
+def test_historique_du_ticket_plus_recent_en_premier(web):
+    sid = web.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    numero = web.get(f"/api/societes/{sid}/tickets", headers=ADMIN).json()[0]["numero"]
+    web.post(f"/app/tickets/{numero}/journal", data={"type": "update_client", "texte": "Premier ajout"})
+    web.post(f"/app/tickets/{numero}/journal", data={"type": "update_client", "texte": "Second ajout"})
+    page = web.get(f"/app/tickets/{numero}").text
+    assert page.index("Second ajout") < page.index("Premier ajout")

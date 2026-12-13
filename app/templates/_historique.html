@@ -1,5 +1,5 @@
 <div id="historique">
-{% for e in ticket.historique %}
+{% for e in ticket.historique|reverse %}{# plus récent en premier #}
   <p class="{{ '' if e.visible_client else 'interne' }}">
     <small>{{ e.date|date_fr }} · {{ e.auteur }}
       {% if e.type not in ("commentaire", "changement_statut") %} · <span class="badge">{{ TYPES_JOURNAL.get(e.type, e.type) }}</span>{% endif %}
