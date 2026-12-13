@@ -211,3 +211,79 @@ def test_modifier_contrat_et_catalogue_produits(demo):
     assert r.json()["solutions"] == ["Teams", "Genesys"] and r.json()["delai_p1_heures"] == 2
     assert r.json()["niveau_service"] == ct["niveau_service"]
     assert demo.patch(f"/api/contrats/{ct['id']}", json={"statut": "suspendu"}, headers=MCP).status_code == 403
+
+
+def _acme(demo):
+    soc = demo.get("/api/societes/recherche", params={"telephone": "+33639980101"}, headers=ADMIN).json()
+    contacts = demo.get(f"/api/societes/{soc['societe']['id']}", headers=ADMIN).json()["contacts"]
+    marie = next(c for c in contacts if c["prenom"] == "Marie")
+    paul = next(c for c in contacts if c["prenom"] == "Paul")
+    return soc["societe"]["id"], marie, paul
+
+
+def test_ticket_contacts_lies_et_impact_urgence(demo):
+    sid, marie, paul = _acme(demo)
+    r = demo.post("/api/tickets", headers=MCP, json={
+        "societe_id": sid, "contact_id": marie["id"], "solution": "Teams", "categorie": "Panne",
+        "description": "Plus de son", "impact": "eleve", "urgence": "moyen", "contacts_lies": [paul["id"]]})
+    assert r.status_code == 201, r.text
+    t = r.json()
+    assert t["priorite"] == "P2" and t["contact"]["id"] == marie["id"]
+    assert [c["id"] for c in t["contacts_lies"]] == [paul["id"]]
+    t = demo.patch(f"/api/tickets/{t['numero']}", json={"urgence": "eleve"}, headers=MCP).json()
+    assert t["priorite"] == "P1"
+    autre = demo.get("/api/societes", params={"nom": "a"}, headers=ADMIN).json()
+    etranger = next(s for s in autre if s["id"] != sid)
+    contacts = demo.get(f"/api/societes/{etranger['id']}", headers=ADMIN).json()["contacts"]
+    if contacts:
+        r = demo.post(f"/api/tickets/{t['numero']}/contacts", json={"contact_id": contacts[0]["id"]}, headers=MCP)
+        assert r.status_code == 422
+    t = demo.delete(f"/api/tickets/{t['numero']}/contacts/{paul['id']}", headers=MCP).json()
+    assert t["contacts_lies"] == []
+
+
+def test_journal_resume_appel_par_un_autre_contact(demo):
+    sid, marie, paul = _acme(demo)
+    numero = demo.post("/api/tickets", headers=MCP, json={
+        "societe_id": sid, "contact_id": marie["id"], "solution": "Teams", "categorie": "Panne",
+        "description": "x"}).json()["numero"]
+    # Paul (même société, non autorisé à créer) appelle pour demander un point : Nimbus envoie le résumé
+    r = demo.post(f"/api/tickets/{numero}/journal", headers=CALLLOGGER, json={
+        "type": "resume_appel", "texte": "Paul demande où en est le ticket",
+        "appel": {"numero": "+33639980102", "duree_secondes": 95, "agent": "Agent Nimbus"}})
+    assert r.status_code == 201, r.text
+    t = r.json()
+    assert paul["id"] in [c["id"] for c in t["contacts_lies"]]
+    entree = t["historique"][-1]
+    assert entree["type"] == "resume_appel" and entree["contact_nom"] == "Paul " + paul["nom"]
+    assert entree["visible_client"] and entree["interaction_id"]
+    note = demo.post(f"/api/tickets/{numero}/journal", headers=MCP,
+                     json={"type": "note_interne", "texte": "Vérifier la licence"}).json()["historique"][-1]
+    assert note["visible_client"] is False
+    assert "Vérifier la licence" not in str(demo.get(f"/api/tickets/{numero}?vue_client=true", headers=MCP).json())
+    fiche = demo.get(f"/api/contacts/{paul['id']}", headers=SCREENPOP).json()
+    assert fiche["tickets"][0]["numero"] == numero and fiche["tickets"][0]["role"] == "lie"
+    assert fiche["appels"][0]["duree_secondes"] == 95 and fiche["appels"][0]["agent"] == "Agent Nimbus"
+    assert fiche["journal"][0]["type"] == "resume_appel"
+    assert demo.get("/api/contacts/recherche", params={"telephone": "06 39 98 01 02"},
+                    headers=SCREENPOP).json()["contact"]["id"] == paul["id"]
+    other = demo.post(f"/api/tickets/{numero}/journal", headers=SCREENPOP, json={"texte": "x"})
+    assert other.status_code == 403
+
+
+def test_appel_sans_ticket_va_au_dernier_ticket_ouvert(demo):
+    sid, marie, paul = _acme(demo)
+    numero = demo.post("/api/tickets", headers=MCP, json={
+        "societe_id": sid, "contact_id": marie["id"], "solution": "Teams", "categorie": "Panne",
+        "description": "récent"}).json()["numero"]
+    r = demo.post("/api/appels", headers=CALLLOGGER, json={
+        "numero": "+33639980101", "resume": "Marie rappelle, toujours pas de son", "duree_secondes": 60})
+    assert r.status_code == 201, r.text
+    assert r.json()["ticket_numero"] == numero and r.json()["contact"]["id"] == marie["id"]
+    assert demo.get(f"/api/tickets/{numero}", headers=MCP).json()["historique"][-1]["texte"].startswith("Marie rappelle")
+    # Paul n'a aucun ticket : l'appel va seulement dans son journal d'appels
+    r = demo.post("/api/appels", headers=CALLLOGGER, json={"numero": "+33639980102", "resume": "Question"})
+    assert r.status_code == 201 and r.json()["ticket_numero"] is None
+    assert demo.get(f"/api/contacts/{paul['id']}", headers=MCP).json()["appels"][0]["resume"] == "Question"
+    assert demo.post("/api/appels", headers=CALLLOGGER,
+                     json={"numero": "+33639989999", "resume": "x"}).status_code == 422

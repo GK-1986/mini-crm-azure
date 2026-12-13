@@ -5,10 +5,23 @@
   <h2>Tickets</h2>
   <div>
     <a role="button" class="outline" href="/app/tickets?technicien=moi">Mes tickets</a>
+    <a role="button" class="outline" href="/app/tickets?echeance=retard&tri=echeance">En retard</a>
     {% if peut_ecrire %}<a role="button" href="/app/tickets/nouveau">Nouveau ticket</a>{% endif %}
   </div>
 </div>
-<form hx-get="/app/tickets" hx-target="#tableau" hx-swap="outerHTML" hx-trigger="change, input delay:300ms from:input[name=technicien]" hx-push-url="true">
+{% macro choix(nom, options, tous="Tous") %}
+  <select name="{{ nom }}">
+    <option value="">{{ tous }}</option>
+    {% for k, v in options %}<option value="{{ k }}" {{ 'selected' if filtres[nom] == k|string }}>{{ v }}</option>{% endfor %}
+  </select>
+{% endmacro %}
+{% set actifs = [filtres.priorite, filtres.societe_id, filtres.contact_id, filtres.technicien, filtres.solution,
+                 filtres.categorie, filtres.cree_du, filtres.cree_au, filtres.echeance, filtres.q]|select|list|length
+              + (0 if filtres.statut == "ouverts" else 1) %}
+<details class="filtres" {{ 'open' if filtres_ouverts }}>
+<summary role="button" class="outline secondary">Filtres{% if actifs %} ({{ actifs }} actif{{ 's' if actifs > 1 }}){% endif %}</summary>
+<form id="filtres" hx-get="/app/tickets" hx-target="#tableau" hx-swap="outerHTML"
+      hx-trigger="change, input delay:400ms from:input[type=search]" hx-push-url="true">
   <div class="grid">
     <label>Statut
       <select name="statut">
@@ -17,21 +30,54 @@
         {% for k, v in STATUTS.items() %}<option value="{{ k }}" {{ 'selected' if filtres.statut == k }}>{{ v }}</option>{% endfor %}
       </select>
     </label>
-    <label>Priorité
-      <select name="priorite">
-        <option value="">Toutes</option>
-        {% for pr in ["P1", "P2", "P3", "P4"] %}<option {{ 'selected' if filtres.priorite == pr }}>{{ pr }}</option>{% endfor %}
+    <label>Priorité {{ choix("priorite", [("P1","P1"),("P2","P2"),("P3","P3"),("P4","P4")], "Toutes") }}</label>
+    <label>Échéance SLA {{ choix("echeance", ECHEANCES.items(), "Toutes") }}</label>
+    <label>Technicien
+      <select name="technicien">
+        <option value="">Tous</option>
+        <option value="moi" {{ 'selected' if filtres.technicien == 'moi' }}>Moi</option>
+        <option value="aucun" {{ 'selected' if filtres.technicien == 'aucun' }}>Non assigné</option>
+        {% for t in techniciens %}<option value="{{ t }}" {{ 'selected' if filtres.technicien == t }}>{{ t }}</option>{% endfor %}
+        {% if filtres.technicien and filtres.technicien not in techniciens and filtres.technicien not in ("moi", "aucun") %}<option selected>{{ filtres.technicien }}</option>{% endif %}
       </select>
     </label>
+  </div>
+  <div class="grid">
     <label>Société
       <select name="societe_id">
         <option value="">Toutes</option>
         {% for soc in societes %}<option value="{{ soc.id }}" {{ 'selected' if filtres.societe_id == soc.id|string }}>{{ soc.nom }}</option>{% endfor %}
       </select>
     </label>
-    <label>Technicien <input name="technicien" list="techniciens-filtre" value="{{ filtres.technicien }}" placeholder="Nom ou « moi »"></label>
-    <datalist id="techniciens-filtre"><option value="moi">{% for t in techniciens %}<option value="{{ t }}">{% endfor %}</datalist>
+    <label>Contact
+      <select name="contact_id">
+        <option value="">Tous</option>
+        {% for c, soc in contacts %}<option value="{{ c.id }}" {{ 'selected' if filtres.contact_id == c.id|string }}>{{ c.prenom }} {{ c.nom }} · {{ soc }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Solution
+      <select name="solution">
+        <option value="">Toutes</option>
+        {% for pr in produits %}<option {{ 'selected' if filtres.solution == pr }}>{{ pr }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Catégorie
+      <select name="categorie">
+        <option value="">Toutes</option>
+        {% for ca in categories %}<option {{ 'selected' if filtres.categorie == ca }}>{{ ca }}</option>{% endfor %}
+      </select>
+    </label>
   </div>
+  <div class="grid">
+    <label>Créé du <input type="date" name="cree_du" value="{{ filtres.cree_du }}"></label>
+    <label>au <input type="date" name="cree_au" value="{{ filtres.cree_au }}"></label>
+    <label>Recherche <input type="search" name="q" value="{{ filtres.q }}" placeholder="N° de ticket, description, société"></label>
+    <label>Tri
+      <select name="tri">{% for k, v in TRIS.items() %}<option value="{{ k }}" {{ 'selected' if filtres.tri == k }}>{{ v }}</option>{% endfor %}</select>
+    </label>
+  </div>
+  <a href="/app/tickets">Réinitialiser les filtres</a>
 </form>
+</details>
 {% include "_tickets_tableau.html" %}
 {% endblock %}

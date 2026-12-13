@@ -97,7 +97,9 @@ jobs:
           echo "webAppUrl=$(echo "$outputs" | jq -r .webAppUrl.value)" >> "$GITHUB_OUTPUT"
 
       - name: Préparer le paquet
-        run: zip -r app.zip app requirements.txt -x '*/__pycache__/*'
+        run: |
+          echo "${GITHUB_SHA::7}" > app/VERSION
+          zip -r app.zip app requirements.txt -x '*/__pycache__/*'
 
       # Un changement de paramètres (fait par Bicep) redémarre le conteneur de déploiement d'App Service :
       # on lui laisse le temps de redémarrer, et on retente une fois si l'envoi est interrompu.
@@ -121,11 +123,11 @@ jobs:
 
       - name: Vérifier que l'application répond
         run: |
-          for i in $(seq 1 30); do
-            # attend que la nouvelle version réponde (son /health donne les horloges)
-            if curl -fsS "${{ steps.infra.outputs.webAppUrl }}/health" | tee /tmp/health | grep -q heure_utc; then
+          # attend que la NOUVELLE version réponde (son /health donne le commit déployé)
+          for i in $(seq 1 60); do
+            if curl -fsS "${{ steps.infra.outputs.webAppUrl }}/health" | tee /tmp/health | grep -q "\"version\":\"${GITHUB_SHA::7}\""; then
               cat /tmp/health; echo; echo "CRM en ligne : ${{ steps.infra.outputs.webAppUrl }}"; exit 0
             fi
             sleep 10
           done
-          echo "L'application ne répond pas après 5 minutes"; exit 1
+          cat /tmp/health; echo; echo "La nouvelle version ne répond pas après 10 minutes"; exit 1

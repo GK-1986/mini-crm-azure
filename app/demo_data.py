@@ -68,7 +68,7 @@ def charger(db: Session) -> dict:
                                                   type=type_, texte=texte, visible_client=visible))
         return t
 
-    ticket(acme, acme.contacts[0], acme.contrats[0], "Teams", "Panne",
+    t1 = ticket(acme, acme.contacts[0], acme.contrats[0], "Teams", "Panne",
            "Pas de son sur les appels Teams sortants depuis la mise à jour de lundi.", "P2", "en_cours", 3,
            "Karim (support N2)", [
                (0, "Agent humain", "changement_statut", "Ticket créé : Nouveau", True),
@@ -90,9 +90,20 @@ def charger(db: Session) -> dict:
                (6, "Julie (support N1)", "changement_statut",
                 "Statut : Nouveau → Résolu. Procédure envoyée par e-mail.", True),
            ])
+    marie = acme.contacts[0]
+    appel = m.Interaction(societe_id=acme.id, contact_id=marie.id, ticket_id=t1.id, canal="telephone",
+                          motif=f"Appel · {t1.numero}", sens="entrant", numero="+33639980101",
+                          resume="Marie demande un point d'avancement ; on lui confirme l'escalade éditeur en cours.",
+                          debut=now - timedelta(minutes=50), duree_secondes=142, agent="Agent IA Nimbus",
+                          auteur="CRM-CallLogger")
+    db.add(appel)
+    db.flush()
+    t1.historique.append(m.TicketEvenement(date=now - timedelta(minutes=48), auteur="CRM-CallLogger",
+                                           type="resume_appel", texte=appel.resume, visible_client=True,
+                                           contact_id=marie.id, interaction_id=appel.id))
     db.add(m.Interaction(societe_id=horizon.id, contact_id=horizon.contacts[0].id, canal="telephone",
                          motif="Demande de rappel", resume="Souhaite un point sur le renouvellement du contrat.",
                          date_rappel=now + timedelta(days=1), sens="entrant", numero="+33639980201",
                          debut=now - timedelta(hours=2), duree_secondes=185, auteur="Données de démo"))
     db.commit()
-    return {"societes": 3, "contacts": 4, "contrats": 3, "tickets": 3, "interactions": 1}
+    return {"societes": 3, "contacts": 4, "contrats": 3, "tickets": 3, "interactions": 2}

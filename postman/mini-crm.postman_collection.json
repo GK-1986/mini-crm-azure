@@ -399,6 +399,127 @@
               }
             }
           }
+        },
+        {
+          "name": "Fiche 360° d'un contact (téléphone)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/contacts/recherche?telephone=+33639980101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "contacts",
+                "recherche"
+              ],
+              "query": [
+                {
+                  "key": "telephone",
+                  "value": "+33639980101"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Journaliser un résumé d'appel sur un ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/TCK-2026-000001/journal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "TCK-2026-000001",
+                "journal"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"resume_appel\",\n  \"texte\": \"Paul demande un point d'avancement.\",\n  \"appel\": {\n    \"numero\": \"+33639980102\",\n    \"sens\": \"entrant\",\n    \"duree_secondes\": 95,\n    \"agent\": \"Agent IA Nimbus\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Résumé d'appel Nimbus (ticket automatique)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/appels",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appels"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"+33639980101\",\n  \"resume\": \"Résumé produit par Nimbus Companion\",\n  \"sens\": \"entrant\",\n  \"duree_secondes\": 240,\n  \"agent\": \"Agent IA Nimbus\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Lier un contact au ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/TCK-2026-000001/contacts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "TCK-2026-000001",
+                "contacts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contact_id\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
         }
       ]
     },
@@ -598,6 +719,30 @@
               ]
             }
           }
+        },
+        {
+          "name": "Fiche 360° d'un contact (téléphone)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/contacts/recherche?telephone=+33639980101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "contacts",
+                "recherche"
+              ],
+              "query": [
+                {
+                  "key": "telephone",
+                  "value": "+33639980101"
+                }
+              ]
+            }
+          }
         }
       ]
     },
@@ -749,6 +894,94 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"numero\": \"{{telephoneAppelant}}\",\n  \"sens\": \"entrant\",\n  \"debut\": \"2026-12-11T09:00:00+01:00\",\n  \"duree_secondes\": 240,\n  \"motif\": \"Suivi de ticket\",\n  \"resume\": \"Résumé produit par Nimbus\",\n  \"transcription\": \"Bonjour, j'appelle au sujet de mon ticket…\",\n  \"nimbus_session_id\": \"demo-session-1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Fiche 360° d'un contact (téléphone)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/contacts/recherche?telephone=+33639980101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "contacts",
+                "recherche"
+              ],
+              "query": [
+                {
+                  "key": "telephone",
+                  "value": "+33639980101"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Journaliser un résumé d'appel sur un ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/TCK-2026-000001/journal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "TCK-2026-000001",
+                "journal"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"resume_appel\",\n  \"texte\": \"Paul demande un point d'avancement.\",\n  \"appel\": {\n    \"numero\": \"+33639980102\",\n    \"sens\": \"entrant\",\n    \"duree_secondes\": 95,\n    \"agent\": \"Agent IA Nimbus\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Résumé d'appel Nimbus (ticket automatique)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/appels",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "appels"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"+33639980101\",\n  \"resume\": \"Résumé produit par Nimbus Companion\",\n  \"sens\": \"entrant\",\n  \"duree_secondes\": 240,\n  \"agent\": \"Agent IA Nimbus\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1026,6 +1259,96 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"societe_id\": {{societeId}},\n  \"canal\": \"telephone\",\n  \"motif\": \"Rappel demandé\",\n  \"date_rappel\": \"2026-12-15T10:00:00+01:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Fiche 360° d'un contact (téléphone)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/contacts/recherche?telephone=+33639980101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "contacts",
+                "recherche"
+              ],
+              "query": [
+                {
+                  "key": "telephone",
+                  "value": "+33639980101"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Journaliser un résumé d'appel sur un ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/TCK-2026-000001/journal",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "TCK-2026-000001",
+                "journal"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"resume_appel\",\n  \"texte\": \"Paul demande un point d'avancement.\",\n  \"appel\": {\n    \"numero\": \"+33639980102\",\n    \"sens\": \"entrant\",\n    \"duree_secondes\": 95,\n    \"agent\": \"Agent IA Nimbus\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Lier un contact au ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tickets/TCK-2026-000001/contacts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "tickets",
+                "TCK-2026-000001",
+                "contacts"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"contact_id\": 2\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -4,7 +4,6 @@
 <hgroup>
   <h2>{{ ticket.numero }} <span class="badge s-{{ ticket.statut }}">{{ STATUTS[ticket.statut] }}</span> <span class="badge p-{{ ticket.priorite }}">{{ ticket.priorite }}</span></h2>
   <p><a href="/app/societes/{{ ticket.societe_id }}">{{ ticket.societe.nom }}</a>
-     {% if ticket.contact %} · {{ ticket.contact.prenom }} {{ ticket.contact.nom }}{% endif %}
      · {{ ticket.solution }} · {{ ticket.categorie }} · créé via {{ ticket.canal }}</p>
 </hgroup>
 
@@ -12,8 +11,22 @@
   <article>
     <header><strong>Description</strong></header>
     <p>{{ ticket.description }}</p>
+    <p><strong>Demandeur :</strong> {% if ticket.contact %}<a href="/app/contacts/{{ ticket.contact.id }}">{{ ticket.contact.prenom }} {{ ticket.contact.nom }}</a>{% else %}non renseigné{% endif %}<br>
+      <strong>Contacts liés :</strong>
+      {% for c in ticket.contacts_lies %}
+        <a href="/app/contacts/{{ c.id }}">{{ c.prenom }} {{ c.nom }}</a>{% if peut_ecrire %}
+        <form method="post" action="/app/tickets/{{ ticket.numero }}/contacts/{{ c.id }}/retirer" style="display:inline"><button class="outline secondary" style="padding:0 .4rem;margin:0" title="Retirer">×</button></form>{% endif %}{{ "," if not loop.last }}
+      {% else %}aucun{% endfor %}</p>
+    {% set autres = ticket.societe.contacts|rejectattr("id", "equalto", ticket.contact_id)|reject("in", ticket.contacts_lies)|list %}
+    {% if peut_ecrire and autres %}
+    <form method="post" action="/app/tickets/{{ ticket.numero }}/contacts" role="group">
+      <select name="contact_id">{% for c in autres %}<option value="{{ c.id }}">{{ c.prenom }} {{ c.nom }}</option>{% endfor %}</select>
+      <button type="submit" class="outline">Lier ce contact</button>
+    </form>
+    {% endif %}
+    <p><small>Impact : {{ NIVEAUX.get(ticket.impact, "—") }} · Urgence : {{ NIVEAUX.get(ticket.urgence, "—") }}</small></p>
     <footer><small>Créé le {{ ticket.cree_le|date_fr }} · mis à jour le {{ ticket.maj_le|date_fr }}<br>
-      Échéance : <span class="{{ 'retard' if en_retard(ticket) }}">{{ ticket.echeance|date_fr }}</span> · Technicien : {{ ticket.technicien or "non assigné" }}</small></footer>
+      Échéance SLA (création + {{ ticket_delai }} h pour {{ ticket.priorite }}) : <span class="{{ 'retard' if en_retard(ticket) }}">{{ ticket.echeance|date_fr }}</span> · Technicien : {{ ticket.technicien or "non assigné" }}</small></footer>
   </article>
   {% if peut_ecrire %}
   <article>
@@ -26,6 +39,12 @@
       {% if user.has_any_role("CRM.Support") and ticket.technicien != user.name %}
       <button type="submit" class="secondary" onclick='this.form.technicien.value="__autre__"; this.form.technicien_autre.value={{ user.name|tojson }}; this.form.statut.value="en_cours"'>Prendre en charge</button>
       {% endif %}
+      <div class="grid">
+        <label>Impact <select name="impact"><option value="">—</option>{% for k, v in NIVEAUX.items() %}<option value="{{ k }}" {{ 'selected' if k == ticket.impact }}>{{ v }}</option>{% endfor %}</select></label>
+        <label>Urgence <select name="urgence"><option value="">—</option>{% for k, v in NIVEAUX.items() %}<option value="{{ k }}" {{ 'selected' if k == ticket.urgence }}>{{ v }}</option>{% endfor %}</select></label>
+        <label>Priorité <select name="priorite">{% for pr in ["P1", "P2", "P3", "P4"] %}<option {{ 'selected' if pr == ticket.priorite }}>{{ pr }}</option>{% endfor %}</select></label>
+      </div>
+      <small>Si l'impact et l'urgence sont renseignés, ils déterminent la priorité.</small>
       <input name="commentaire" placeholder="Commentaire (facultatif)">
       <button type="submit">Enregistrer</button>
     </form>
@@ -33,13 +52,31 @@
   {% endif %}
 </div>
 
-<h3>Historique</h3>
+<h3>Journal du ticket</h3>
 {% include "_historique.html" %}
 {% if peut_ecrire %}
-<form hx-post="/app/tickets/{{ ticket.numero }}/commentaires" hx-target="#historique" hx-swap="outerHTML" hx-on::after-request="this.reset()">
-  <textarea name="texte" placeholder="Ajouter un commentaire" required></textarea>
+<article>
+<form method="post" action="/app/tickets/{{ ticket.numero }}/journal">
+  <div class="grid">
+    <label>Type
+      <select name="type">
+        <option value="mise_a_jour_client">Mise à jour client</option>
+        <option value="resume_appel">Résumé d'appel</option>
+        <option value="note_interne">Note interne (jamais visible du client)</option>
+      </select>
+    </label>
+    <label>Contact concerné
+      <select name="contact_id">
+        <option value="">(aucun)</option>
+        {% for c in ticket.societe.contacts %}<option value="{{ c.id }}">{{ c.prenom }} {{ c.nom }}{% if c.id == ticket.contact_id %} (demandeur){% endif %}</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  <textarea name="texte" placeholder="Texte de l'entrée" required></textarea>
   <label><input type="checkbox" name="visible_client" value="1" checked> Visible par le client</label>
-  <button type="submit">Ajouter</button>
+  <button type="submit">Ajouter au journal</button>
+  <small>Un contact de la société qui n'est pas encore sur le ticket y est lié automatiquement.</small>
 </form>
+</article>
 {% endif %}
 {% endblock %}

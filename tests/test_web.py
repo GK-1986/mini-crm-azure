@@ -47,19 +47,10 @@ def test_recherche_par_nom_et_par_numero(web):
 def test_remontee_de_fiche(web):
     r = web.get("/app/fiche", params={"telephone": "+33639980101"}, follow_redirects=False)
     assert r.status_code == 303
-    assert r.headers["location"].startswith("/app/societes/")
+    assert r.headers["location"].startswith("/app/contacts/")
     page = web.get(r.headers["location"])
-    assert "appelant" in page.text and "Marie" in page.text and "CT-2026-001" in page.text
-    assert "Appel en cours · +33639980101" in page.text and "autorisé à ouvrir un ticket" in page.text
-
-
-def test_remontee_de_fiche_standard_societe(web):
-    sid = web.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
-    numero = web.get(f"/api/societes/{sid}", headers=ADMIN).json()["telephones"][0]["numero"]
-    r = web.get("/app/fiche", params={"telephone": numero}, follow_redirects=False)
-    assert "contact=" not in r.headers["location"]
-    page = web.get(r.headers["location"]).text
-    assert "Contact non identifié" in page and "CT-2026-001" in page
+    assert "Marie" in page.text and "Acme Industries" in page.text and "Journal d'appels" in page.text
+    assert "Agent IA Nimbus" in page.text and "Demandeur" in page.text
 
 
 def test_remontee_de_fiche_inconnue(web):
@@ -243,7 +234,7 @@ def test_gerer_societe_et_contacts(web):
     assert "Inès Roux" in r.text and "+33639980501, +33639980502" in r.text
     # l'appelant est désormais reconnu
     assert web.get("/app/fiche", params={"telephone": "0639980502"}, follow_redirects=False).status_code == 303
-    cid = r.text.split('href="/app/contacts/')[1].split("/")[0]
+    cid = r.text.split('href="/app/contacts/')[1].split('"')[0]
     r = web.post(f"/app/contacts/{cid}/modifier", data={"prenom": "Inès", "nom": "Roux-Martin", "telephones": "06 39 98 05 03"})
     assert "Roux-Martin" in r.text and "non autorisé" in r.text and "+33639980503" in r.text
     r = web.post(f"/app/societes/{sid}/modifier", data={"nom": "Nouvelle SAS", "telephones": "abc"})
@@ -316,3 +307,61 @@ def test_support_ne_modifie_pas_les_contrats(demo):
         assert demo.get(f"/app/societes/{sid}/contrats/nouveau").status_code == 403
     finally:
         app.dependency_overrides.pop(get_web_user, None)
+
+
+
+def test_fiche_contact_journal_et_contacts_lies(web):
+    sid = web.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    contacts = web.get(f"/api/societes/{sid}", headers=ADMIN).json()["contacts"]
+    marie = next(c for c in contacts if c["prenom"] == "Marie")
+    paul = next(c for c in contacts if c["prenom"] == "Paul")
+    r = web.post("/app/tickets", data={"societe_id": sid, "contact_id": marie["id"], "solution": "Teams",
+                                       "categorie": "Panne", "description": "Écran noir", "impact": "eleve",
+                                       "urgence": "eleve"})
+    assert "P1" in r.text and "Élevé" in r.text
+    numero = r.url.path.rsplit("/", 1)[1]
+    assert f"/app/contacts/{paul['id']}" not in r.text.split("Contacts liés")[1].split("</p>")[0]
+    r = web.post(f"/app/tickets/{numero}/journal", data={"type": "resume_appel", "contact_id": paul["id"],
+                                                         "texte": "Paul demande un point", "visible_client": "1"})
+    assert "Paul demande un point" in r.text and "Résumé d&#39;appel" in r.text
+    assert f'href="/app/contacts/{paul["id"]}"' in r.text.split("Contacts liés")[1].split("</p>")[0]
+    r = web.post(f"/app/tickets/{numero}/journal", data={"type": "note_interne", "texte": "Note secrète",
+                                                         "visible_client": "1"})
+    assert web.get(f"/api/tickets/{numero}", headers=ADMIN).json()["historique"][-1]["visible_client"] is False
+    r = web.post(f"/app/tickets/{numero}/contacts/{paul['id']}/retirer")
+    assert "aucun" in r.text.split("Contacts liés")[1].split("</p>")[0]
+    r = web.post(f"/app/tickets/{numero}/contacts", data={"contact_id": paul["id"]})
+    assert f'href="/app/contacts/{paul["id"]}"' in r.text.split("Contacts liés")[1].split("</p>")[0]
+    page = web.get(f"/app/contacts/{paul['id']}").text
+    assert numero in page and "Contact lié" in page and "Paul demande un point" in page
+    r = web.post(f"/app/contacts/{marie['id']}/appels", data={"resume": "Rappel de Marie", "minutes": "2,5",
+                                                              "ticket": numero})
+    assert "Rappel de Marie" in r.text and "2 min 30 s" in r.text
+    assert "Rappel de Marie" in web.get(f"/app/tickets/{numero}").text
+    r = web.post(f"/app/contacts/{marie['id']}/appels", data={"resume": "Hors ticket", "ticket": "__aucun__"})
+    assert "Hors ticket" in r.text
+
+
+def test_filtres_avances_des_tickets(web):
+    from datetime import datetime, timedelta
+    sid = web.get("/api/societes", params={"nom": "acme"}, headers=ADMIN).json()[0]["id"]
+    contacts = web.get(f"/api/societes/{sid}", headers=ADMIN).json()["contacts"]
+    marie = next(c for c in contacts if c["prenom"] == "Marie")
+    paul = next(c for c in contacts if c["prenom"] == "Paul")
+    page = web.get("/app/tickets").text
+    assert "Marie" in page and "Créé du" in page and "Échéance SLA" in page
+    tous = {"statut": "tous"}
+    assert "2 ticket(s)" in web.get("/app/tickets", params={**tous, "contact_id": marie["id"]}).text
+    assert "0 ticket(s)" in web.get("/app/tickets", params={**tous, "contact_id": paul["id"]}).text
+    assert "1 ticket(s)" in web.get("/app/tickets", params={**tous, "solution": "Webex"}).text
+    assert "1 ticket(s)" in web.get("/app/tickets", params={**tous, "categorie": "Question"}).text
+    assert "1 ticket(s)" in web.get("/app/tickets", params={**tous, "q": "son"}).text
+    demain = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%d")
+    assert "0 ticket(s)" in web.get("/app/tickets", params={**tous, "cree_du": demain}).text
+    assert "3 ticket(s)" in web.get("/app/tickets", params={**tous, "cree_au": demain}).text
+    # le P4 d'Acme (créé il y a 30 h, 24 h de délai) est en retard ; le P2 (créé il y a 3 h, 4 h) arrive à échéance
+    assert "1 ticket(s)" in web.get("/app/tickets", params={"echeance": "retard"}).text
+    assert "1 ticket(s)" in web.get("/app/tickets", params={"echeance": "4h"}).text
+    assert "0 ticket(s)" in web.get("/app/tickets", params={"technicien": "aucun"}).text
+    r = web.get("/app/tickets", params={**tous, "tri": "priorite"}, headers={"HX-Request": "true"}).text
+    assert r.index("P2") < r.index("P3") < r.index("P4")

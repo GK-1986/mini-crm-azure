@@ -15,6 +15,17 @@
     <label>Catégorie <select name="categorie"><option>Panne</option><option>Demande</option><option>Question</option></select></label>
     <label>Priorité <select name="priorite"><option>P1</option><option>P2</option><option selected>P3</option><option>P4</option></select></label>
   </div>
+  <div class="grid">
+    <label>Impact (facultatif) <select name="impact"><option value="">—</option>{% for k, v in NIVEAUX.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label>Urgence (facultatif) <select name="urgence"><option value="">—</option>{% for k, v in NIVEAUX.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+  </div>
+  <small>Si l'impact et l'urgence sont choisis, la priorité est calculée (Élevé × Élevé = P1 … Faible × Faible = P4).</small>
+  {% if societe.contacts|length > 1 %}
+  <fieldset>
+    <legend>Autres contacts à lier au ticket</legend>
+    {% for c in societe.contacts %}<label><input type="checkbox" name="contacts_lies" value="{{ c.id }}"> {{ c.prenom }} {{ c.nom }}</label>{% endfor %}
+  </fieldset>
+  {% endif %}
   <label>Description <textarea name="description" required></textarea></label>
   <label>Technicien assigné (facultatif)
     {% with actuel="" %}{% include "_choix_technicien.html" %}{% endwith %}
