@@ -67,7 +67,7 @@ La documentation interactive complète est sur `https://<crm>/docs`.
   }
   ```
 
-  `type` : `resume_appel`, `mise_a_jour_client`, `note_interne` (jamais visible du client) ou `commentaire`.
+  `type` : `resume_appel`, `mise_a_jour_client` (« Update NXO » : information de NXO au client), `update_client` (« Update client » : information complémentaire apportée par le client), `note_interne` (jamais visible du client) ou `commentaire`.
   Le contact est retrouvé par `contact_id`, `telephone` ou `appel.numero` ; s'il n'était pas encore sur le ticket,
   il y est lié. Un résumé d'appel crée aussi l'appel dans le journal d'appels du contact.
 - **Résumé d'appel Nimbus sans numéro de ticket** : `POST /api/appels` (CRM-CallLogger, via Power Automate)

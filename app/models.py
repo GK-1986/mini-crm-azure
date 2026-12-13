@@ -16,7 +16,8 @@ STATUTS_OUVERTS = ("nouveau", "en_cours", "en_attente_client")
 # Types d'entrées du journal d'un ticket
 TYPES_JOURNAL = {
     "resume_appel": "Résumé d'appel",
-    "mise_a_jour_client": "Mise à jour client",
+    "mise_a_jour_client": "Update NXO",  # information de NXO au client (clé conservée pour l'existant)
+    "update_client": "Update client",  # information complémentaire apportée par le client
     "note_interne": "Note interne",
     "commentaire": "Commentaire",
     "changement_statut": "Changement",
