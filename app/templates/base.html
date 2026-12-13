@@ -19,8 +19,13 @@
     table td, table th { vertical-align: top }
     table.triable th { cursor:pointer; user-select:none; white-space:nowrap }
     table.triable th:hover { text-decoration:underline }
-    table.triable th[data-sens]::after { content:" ▲"; font-size:.75em }
-    table.triable th[data-sens="desc"]::after { content:" ▼" }
+    table.triable th::after { content:" ⇅"; font-size:.75em; opacity:.4 }
+    table.triable th[data-sens="asc"]::after { content:" ▲"; opacity:1 }
+    table.triable th[data-sens="desc"]::after { content:" ▼"; opacity:1 }
+    details.filtres > summary { display:inline-block; margin-bottom:.5rem }
+    details.filtres .grid { gap:.5rem }
+    details.filtres label { font-size:.9rem; margin-bottom:.25rem }
+    details.filtres select, details.filtres input { padding-top:.3rem; padding-bottom:.3rem; height:auto; margin-bottom:.4rem; font-size:.9rem }
   </style>
 </head>
 <body>
@@ -76,7 +81,14 @@
     if (e.target.name === "tri") Object.keys(sessionStorage).filter(k => k.startsWith("tri:" + location.pathname))
       .forEach(k => sessionStorage.removeItem(k));
   });
-  document.addEventListener("DOMContentLoaded", () => reappliquer(document));
+  document.addEventListener("DOMContentLoaded", () => {
+    reappliquer(document);
+    // bloc de filtres : masqué par défaut, état mémorisé
+    document.querySelectorAll("details.filtres").forEach(d => {
+      if (sessionStorage.getItem("filtres-ouverts") === "1") d.open = true;
+      d.addEventListener("toggle", () => sessionStorage.setItem("filtres-ouverts", d.open ? "1" : "0"));
+    });
+  });
   document.addEventListener("htmx:afterSettle", e => reappliquer(document));
 })();
 </script>

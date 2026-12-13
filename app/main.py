@@ -73,7 +73,10 @@ def health() -> dict:
 
     from app.db import get_engine
 
-    infos = {"status": "ok", "heure_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    from pathlib import Path
+
+    fichier = Path(__file__).with_name("VERSION")
+    infos = {"status": "ok", "version": fichier.read_text().strip() if fichier.exists() else "dev", "heure_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
              "heure_paris": datetime.now(ZoneInfo("Europe/Paris")).isoformat(timespec="seconds")}
     try:
         engine = get_engine()

@@ -15,6 +15,11 @@
     {% for k, v in options %}<option value="{{ k }}" {{ 'selected' if filtres[nom] == k|string }}>{{ v }}</option>{% endfor %}
   </select>
 {% endmacro %}
+{% set actifs = [filtres.priorite, filtres.societe_id, filtres.contact_id, filtres.technicien, filtres.solution,
+                 filtres.categorie, filtres.cree_du, filtres.cree_au, filtres.echeance, filtres.q]|select|list|length
+              + (0 if filtres.statut == "ouverts" else 1) %}
+<details class="filtres" {{ 'open' if filtres_ouverts }}>
+<summary role="button" class="outline secondary">Filtres{% if actifs %} ({{ actifs }} actif{{ 's' if actifs > 1 }}){% endif %}</summary>
 <form id="filtres" hx-get="/app/tickets" hx-target="#tableau" hx-swap="outerHTML"
       hx-trigger="change, input delay:400ms from:input[type=search]" hx-push-url="true">
   <div class="grid">
@@ -73,5 +78,6 @@
   </div>
   <a href="/app/tickets">Réinitialiser les filtres</a>
 </form>
+</details>
 {% include "_tickets_tableau.html" %}
 {% endblock %}
