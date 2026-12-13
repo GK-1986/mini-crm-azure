@@ -17,6 +17,10 @@
     .appelant { outline:2px solid #1f6feb; border-radius:.4rem }
     nav .user { font-size:.85rem }
     table td, table th { vertical-align: top }
+    table.triable th { cursor:pointer; user-select:none; white-space:nowrap }
+    table.triable th:hover { text-decoration:underline }
+    table.triable th[data-sens]::after { content:" ▲"; font-size:.75em }
+    table.triable th[data-sens="desc"]::after { content:" ▼" }
   </style>
 </head>
 <body>
@@ -33,5 +37,48 @@
   </header>
   <main class="container">{% block contenu %}{% endblock %}</main>
   <datalist id="techniciens">{% for t in techniciens or [] %}<option value="{{ t }}">{% endfor %}</datalist>
+<script>
+// Tri des tableaux : un clic sur un en-tête trie par cette colonne, un second clic inverse l'ordre.
+(function () {
+  function cle(td) {
+    const v = td ? (td.dataset.tri ?? td.textContent.trim()) : "";
+    return v;
+  }
+  function trier(table, index, sens) {
+    const corps = table.tBodies[0];
+    if (!corps) return;
+    const lignes = Array.from(corps.rows).filter(r => !r.classList.contains("vide") && r.cells.length > index);
+    const col = new Intl.Collator("fr", { numeric: true, sensitivity: "base" });
+    lignes.sort((a, b) => col.compare(cle(a.cells[index]), cle(b.cells[index])) * (sens === "desc" ? -1 : 1));
+    lignes.forEach(r => corps.appendChild(r));
+    table.querySelectorAll("thead th").forEach((th, i) => {
+      if (i === index) th.dataset.sens = sens; else delete th.dataset.sens;
+    });
+  }
+  const memo = id => "tri:" + location.pathname + ":" + id;
+  document.addEventListener("click", function (e) {
+    const th = e.target.closest("table.triable thead th");
+    if (!th) return;
+    const table = th.closest("table");
+    const index = Array.from(th.parentNode.children).indexOf(th);
+    const sens = th.dataset.sens === "asc" ? "desc" : "asc";
+    trier(table, index, sens);
+    if (table.id) sessionStorage.setItem(memo(table.id), JSON.stringify([index, sens]));
+  });
+  function reappliquer(racine) {
+    racine.querySelectorAll("table.triable[id]").forEach(table => {
+      const m = sessionStorage.getItem(memo(table.id));
+      if (m) { const [i, s] = JSON.parse(m); trier(table, i, s); }
+    });
+  }
+  document.addEventListener("change", function (e) {
+    // choisir un tri dans le formulaire de filtres remplace le tri par en-tête
+    if (e.target.name === "tri") Object.keys(sessionStorage).filter(k => k.startsWith("tri:" + location.pathname))
+      .forEach(k => sessionStorage.removeItem(k));
+  });
+  document.addEventListener("DOMContentLoaded", () => reappliquer(document));
+  document.addEventListener("htmx:afterSettle", e => reappliquer(document));
+})();
+</script>
 </body>
 </html>

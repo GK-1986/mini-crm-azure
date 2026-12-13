@@ -1,14 +1,15 @@
+{% set ORDRE_STATUT = {"nouveau": 1, "en_cours": 2, "en_attente_client": 3, "resolu": 4, "clos": 5} %}
 {% for t in tickets %}
 <tr>
-  <td><a href="/app/tickets/{{ t.numero }}">{{ t.numero }}</a></td>
+  <td data-tri="{{ t.numero }}"><a href="/app/tickets/{{ t.numero }}">{{ t.numero }}</a></td>
   {% if avec_societe %}<td><a href="/app/societes/{{ t.societe_id }}">{{ t.societe.nom }}</a></td>{% endif %}
   <td>{{ t.solution }} · {{ t.categorie }}</td>
-  <td><span class="badge p-{{ t.priorite }}">{{ t.priorite }}</span></td>
-  <td><span class="badge s-{{ t.statut }}">{{ STATUTS[t.statut] }}</span></td>
-  <td>{{ t.technicien or "—" }}</td>
-  <td>{{ t.cree_le|date_fr }}</td>
-  <td class="{{ 'retard' if en_retard(t) }}">{{ t.echeance|date_fr }}</td>
+  <td data-tri="{{ t.priorite }}"><span class="badge p-{{ t.priorite }}">{{ t.priorite }}</span></td>
+  <td data-tri="{{ ORDRE_STATUT.get(t.statut, 9) }}"><span class="badge s-{{ t.statut }}">{{ STATUTS[t.statut] }}</span></td>
+  <td data-tri="{{ t.technicien or '' }}">{{ t.technicien or "—" }}</td>
+  <td data-tri="{{ t.cree_le.isoformat() if t.cree_le else '' }}">{{ t.cree_le|date_fr }}</td>
+  <td data-tri="{{ t.echeance.isoformat() if t.echeance else '9999' }}" class="{{ 'retard' if en_retard(t) }}">{{ t.echeance|date_fr }}</td>
 </tr>
 {% else %}
-<tr><td colspan="8">Aucun ticket.</td></tr>
+<tr class="vide"><td colspan="8">Aucun ticket.</td></tr>
 {% endfor %}

@@ -7,7 +7,7 @@
 
 <h3>Tickets ouverts ({{ tickets|length }})</h3>
 <div class="overflow-auto">
-<table class="striped">
+<table class="striped triable" id="tickets-accueil">
   <thead><tr><th>Ticket</th><th>Société</th><th>Sujet</th><th>Priorité</th><th>Statut</th><th>Technicien</th><th>Créé le</th><th title="Heure limite de résolution : création + délai du contrat pour la priorité">Échéance SLA</th></tr></thead>
   <tbody>{% with avec_societe=True %}{% include "_ticket_lignes.html" %}{% endwith %}</tbody>
 </table>
