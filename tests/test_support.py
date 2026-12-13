@@ -64,7 +64,7 @@ def test_creation_ticket_par_ia(demo):
     from datetime import datetime
     delta = datetime.fromisoformat(t["echeance"]) - datetime.fromisoformat(t["cree_le"])
     assert delta.total_seconds() == 2 * 3600
-    assert t["historique"][0]["auteur"] == "CRM-MCP"
+    assert t["historique"][0]["auteur"] == "Assistant IA Luware"
     # relecture par numéro lisible
     assert demo.get(f"/api/tickets/{t['numero']}", headers=SCREENPOP).json()["id"] == t["id"]
 
@@ -168,11 +168,19 @@ def test_donnees_demo_pas_deux_fois(demo):
     assert demo.post("/api/admin/donnees-demo", params={"reinitialiser": True}, headers=ADMIN).status_code == 200
 
 
+def test_serveur_mcp_affiche_comme_assistant_ia(demo):
+    from tests.conftest import bearer, make_token
+    mcp = bearer(make_token(scp=None, idtyp="app", roles=["CRM.Ticket.ReadWrite"], name=None, azp="39a78249-x"))
+    tid = demo.get(f"/api/societes/{acme_id(demo)}/tickets", headers=MCP).json()[0]["id"]
+    r = demo.post(f"/api/tickets/{tid}/commentaires", headers=mcp, json={"texte": "x"})
+    assert r.json()["historique"][-1]["auteur"] == "Assistant IA Luware"
+
+
 def test_application_inconnue_affichee_par_son_id(demo):
     from tests.conftest import bearer, make_token
-    inconnue = bearer(make_token(scp=None, idtyp="app", roles=["CRM.Ticket.ReadWrite"], name=None, azp="39a78249-x"))
+    inconnue = bearer(make_token(scp=None, idtyp="app", roles=["CRM.CallLog.ReadWrite"], name=None, azp="39a78249-x"))
     tid = demo.get(f"/api/societes/{acme_id(demo)}/tickets", headers=MCP).json()[0]["id"]
-    r = demo.post(f"/api/tickets/{tid}/commentaires", headers=inconnue, json={"texte": "x"})
+    r = demo.post(f"/api/tickets/{tid}/journal", headers=inconnue, json={"type": "update_client", "texte": "x"})
     assert r.json()["historique"][-1]["auteur"] == "Application 39a78249-x"
 
 
